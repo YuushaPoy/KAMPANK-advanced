@@ -57,7 +57,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SUNRAY_AKTIF 1
-#define SUNRAY_DBG 1
+#define SUNRAY_DBG 2
 #define WATER_SPEC_KASAR 0.2
 #define AIR_TEMBUS 1
 #define AIR_REFRAKSI 0.25
@@ -1771,7 +1771,7 @@ void main() {
             vec2 rayScreenUV = gl_FragCoord.xy / max(rayScreenSize, vec2_splat(1.0));
             float rayDay = smoothstep(-0.08, 0.12, raySunDir.y);
             float rayWeather = 1.0 - hujand * 0.85;
-            float raySky = smoothstep(0.45, 0.9, v_lightmapUV.y);
+            float raySky = smoothstep(0.1, 0.5, v_lightmapUV.y);
             float rayMask = step(0.0, raySunUV.x) * step(raySunUV.x, 1.0)
                 * step(0.0, raySunUV.y) * step(raySunUV.y, 1.0);
             float rayAmount = screenSunRays(rayScreenUV, raySunUV) * rayDay * rayWeather * raySky * rayMask * 0.16;
