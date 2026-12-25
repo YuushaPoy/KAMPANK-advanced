@@ -57,7 +57,9 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SUNRAY_AKTIF 1
-#define SUNRAY_DBG 2
+#define SUNRAY_DBG 0
+#define SUNRAY_KUAT 1.1
+#define SUNRAY_N 12
 #define WATER_SPEC_KASAR 0.2
 #define AIR_TEMBUS 1
 #define AIR_REFRAKSI 0.25
@@ -403,11 +405,12 @@ vec3 glowBloom(vec3 g) {
 
 #if SUNRAY_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
 float screenSunRays(vec2 screenUV, vec2 sunUV) {
-    vec2 rayStep = (sunUV - screenUV) * (1.0 / 8.0);
-    vec2 sampleUV = screenUV;
+    vec2 rayStep = (sunUV - screenUV) * (1.0 / float(SUNRAY_N));
+    float rayJit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    vec2 sampleUV = screenUV + rayStep * (rayJit - 0.5);
     float illumination = 0.0;
     float weight = 1.0;
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < SUNRAY_N; i++) {
         sampleUV += rayStep;
         vec2 uv = clamp(sampleUV, vec2(0.002, 0.002), vec2(0.998, 0.998));
         vec3 sampleColor = texture2DLod(s_ScreenBuffer, uv, 0.0).rgb;
@@ -415,9 +418,9 @@ float screenSunRays(vec2 screenUV, vec2 sunUV) {
         float skyVisibility = smoothstep(0.9995, 1.0, sceneDepth);
         float brightness = dot(sampleColor, vec3(0.2126, 0.7152, 0.0722));
         illumination += max(brightness - 0.58, 0.0) * skyVisibility * weight;
-        weight *= 0.86;
+        weight *= 0.9;
     }
-    return illumination * (1.0 / 8.0);
+    return illumination * (1.0 / float(SUNRAY_N));
 }
 #endif
 
@@ -1774,7 +1777,7 @@ void main() {
             float raySky = smoothstep(0.1, 0.5, v_lightmapUV.y);
             float rayMask = step(0.0, raySunUV.x) * step(raySunUV.x, 1.0)
                 * step(0.0, raySunUV.y) * step(raySunUV.y, 1.0);
-            float rayAmount = screenSunRays(rayScreenUV, raySunUV) * rayDay * rayWeather * raySky * rayMask * 0.16;
+            float rayAmount = screenSunRays(rayScreenUV, raySunUV) * rayDay * rayWeather * raySky * rayMask * SUNRAY_KUAT;
             _finalColor.rgb += vec3(1.0, 0.82, 0.58) * rayAmount;
 #if SUNRAY_DBG == 1
             float rayCopyOk = step(2.0, rayScreenSize.x);
