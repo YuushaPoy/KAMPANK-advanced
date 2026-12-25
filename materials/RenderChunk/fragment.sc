@@ -87,7 +87,7 @@ uniform vec4 GameTimeOfDay;
 
 SAMPLER2D_AUTOREG(s_MatTexture);
 SAMPLER2D_AUTOREG(s_LightMapTexture);
-#if (defined(TRANSPARENT) || (SUNRAY_AKTIF && defined(OPAQUE))) && !defined(SEASONS)
+#if (defined(TRANSPARENT) || (SUNRAY_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)))) && !defined(SEASONS)
 SAMPLER2D_AUTOREG(s_ScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_SceneDepthBuffer, 0);
 #endif
@@ -400,7 +400,7 @@ vec3 glowBloom(vec3 g) {
     return mix(g, vec3_splat(l * 1.15), w);
 }
 
-#if SUNRAY_AKTIF && defined(OPAQUE) && !defined(SEASONS)
+#if SUNRAY_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
 float screenSunRays(vec2 screenUV, vec2 sunUV) {
     vec2 rayStep = (sunUV - screenUV) * (1.0 / 8.0);
     vec2 sampleUV = screenUV;
@@ -1760,7 +1760,7 @@ void main() {
     }
 #endif
 
-#if SUNRAY_AKTIF && defined(OPAQUE) && !defined(SEASONS)
+#if SUNRAY_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
     if (!udw && !akhir && isnether < 0.5) {
         vec3 raySunDir = normalize(sunGlowDir());
         vec4 raySunClip = mul(u_viewProj, vec4(wp + raySunDir * (1000.0), 1.0));
