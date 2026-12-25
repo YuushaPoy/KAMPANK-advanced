@@ -57,6 +57,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SUNRAY_AKTIF 1
+#define SUNRAY_DBG 1
 #define WATER_SPEC_KASAR 0.2
 #define AIR_TEMBUS 1
 #define AIR_REFRAKSI 0.25
@@ -1775,7 +1776,18 @@ void main() {
                 * step(0.0, raySunUV.y) * step(raySunUV.y, 1.0);
             float rayAmount = screenSunRays(rayScreenUV, raySunUV) * rayDay * rayWeather * raySky * rayMask * 0.16;
             _finalColor.rgb += vec3(1.0, 0.82, 0.58) * rayAmount;
+#if SUNRAY_DBG == 1
+            float rayCopyOk = step(2.0, rayScreenSize.x);
+            _finalColor.rgb = vec3(rayMask, raySky * rayDay, rayCopyOk);
+#elif SUNRAY_DBG == 2
+            _finalColor.rgb = vec3_splat(saturate(screenSunRays(rayScreenUV, raySunUV) * 6.0));
+#endif
         }
+#if SUNRAY_DBG
+        else {
+            _finalColor.rgb = vec3(1.0, 0.0, 1.0);
+        }
+#endif
     }
 #endif
 
