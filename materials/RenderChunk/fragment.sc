@@ -444,6 +444,34 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
     }
     return vec4_splat(0.0);
 }
+
+vec3 ssrMetalDbg(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
+    vec3 camDelta = CameraPosition.xyz - LastCameraPosition.xyz;
+    float t = 0.35;
+    vec3 o = wp + N * 0.03 + camDelta;
+    float onN = 0.0;
+    float maxR = 0.0;
+    float hitAny = 0.0;
+    for (int i = 0; i < SSR_M_LANGKAH; i++) {
+        vec3 p = o + R * t;
+        vec4 c = mul(PrevViewProj, vec4(p, 1.0));
+        if (c.w > 0.0) {
+            vec2 uv = c.xy / c.w * 0.5 + 0.5;
+            if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+                onN += 1.0;
+                highp float dRay = c.z / c.w * 0.5 + 0.5;
+                highp float dScn = texture2DLod(s_PrevSceneDepthBuffer, uv, 0.0).r;
+                highp float r = (1.0 - dScn) / max(1.0 - dRay, 0.000001);
+                maxR = max(maxR, r);
+                if (r > 1.0 && r < 1.0 + SSR_M_TEBAL) {
+                    hitAny = 1.0;
+                }
+            }
+        }
+        t *= 1.2;
+    }
+    return vec3(onN / float(SSR_M_LANGKAH), saturate(maxR * 0.5), hitAny);
+}
 #endif
 
 vec3 sunGlowDir() {
@@ -1119,16 +1147,17 @@ void main() {
                 float dsc = texture2DLod(s_PrevSceneDepthBuffer, fuv, 0.0).r;
                 float okSz = step(2.0, float(textureSize(s_PrevScreenBuffer, 0).x));
                 vec3 dbg1 = vec3(okSz, step(dsc, 0.9999) * step(2.0, dsz.x), step(0.001, ssrM.a));
-                vec3 dbg2 = vec3(step(0.001, abs(PrevViewProj[0][0] - 1.0)), step(0.001, abs(CameraPosition.x) + abs(CameraPosition.z)), step(0.0001, abs(CameraPosition.x - LastCameraPosition.x) + abs(CameraPosition.z - LastCameraPosition.z)));
                 vec4 sc0 = mul(PrevViewProj, vec4(wp + CameraPosition.xyz - LastCameraPosition.xyz, 1.0));
                 vec2 suv = sc0.xy / sc0.w * 0.5 + 0.5;
                 float okUv = step(max(abs(suv.x - fuv.x), abs(suv.y - fuv.y)), 0.03);
-                float okUvF = step(max(abs(suv.x - fuv.x), abs((1.0 - suv.y) - fuv.y)), 0.03);
-                float okW = step(0.0, sc0.w);
-                float okLen = step(abs(length(wp) - sc0.w) / max(length(wp), 0.001), 0.5);
-                vec3 dbg3 = vec3(okUv, okUvF, okW * okLen);
+                float ndc0 = sc0.z / sc0.w;
+                float scn0 = texture2DLod(s_PrevSceneDepthBuffer, suv, 0.0).r;
+                float rA = (1.0 - scn0) / max(1.0 - (ndc0 * 0.5 + 0.5), 0.000001);
+                float rB = (1.0 - scn0) / max(1.0 - ndc0, 0.000001);
+                vec3 dbgL = vec3(okUv, step(abs(rA - 1.0), 0.1), step(abs(rB - 1.0), 0.1));
+                vec3 dbgM = ssrMetalDbg(wp, Rm, N, gl_FragCoord.xy);
                 float reg = fuv.x * 3.0;
-                _finalColor.rgb = reg < 1.0 ? dbg2 : (reg < 2.0 ? dbg3 : dbg1);
+                _finalColor.rgb = reg < 1.0 ? dbgL : (reg < 2.0 ? dbgM : dbg1);
             }
 #endif
         }
@@ -1438,16 +1467,17 @@ void main() {
                 float dsc = texture2DLod(s_PrevSceneDepthBuffer, fuv, 0.0).r;
                 float okSz = step(2.0, float(textureSize(s_PrevScreenBuffer, 0).x));
                 vec3 dbg1 = vec3(okSz, step(dsc, 0.9999) * step(2.0, dsz.x), step(0.001, ssrM.a));
-                vec3 dbg2 = vec3(step(0.001, abs(PrevViewProj[0][0] - 1.0)), step(0.001, abs(CameraPosition.x) + abs(CameraPosition.z)), step(0.0001, abs(CameraPosition.x - LastCameraPosition.x) + abs(CameraPosition.z - LastCameraPosition.z)));
                 vec4 sc0 = mul(PrevViewProj, vec4(wp + CameraPosition.xyz - LastCameraPosition.xyz, 1.0));
                 vec2 suv = sc0.xy / sc0.w * 0.5 + 0.5;
                 float okUv = step(max(abs(suv.x - fuv.x), abs(suv.y - fuv.y)), 0.03);
-                float okUvF = step(max(abs(suv.x - fuv.x), abs((1.0 - suv.y) - fuv.y)), 0.03);
-                float okW = step(0.0, sc0.w);
-                float okLen = step(abs(length(wp) - sc0.w) / max(length(wp), 0.001), 0.5);
-                vec3 dbg3 = vec3(okUv, okUvF, okW * okLen);
+                float ndc0 = sc0.z / sc0.w;
+                float scn0 = texture2DLod(s_PrevSceneDepthBuffer, suv, 0.0).r;
+                float rA = (1.0 - scn0) / max(1.0 - (ndc0 * 0.5 + 0.5), 0.000001);
+                float rB = (1.0 - scn0) / max(1.0 - ndc0, 0.000001);
+                vec3 dbgL = vec3(okUv, step(abs(rA - 1.0), 0.1), step(abs(rB - 1.0), 0.1));
+                vec3 dbgM = ssrMetalDbg(wp, Rm, N, gl_FragCoord.xy);
                 float reg = fuv.x * 3.0;
-                _finalColor.rgb = reg < 1.0 ? dbg2 : (reg < 2.0 ? dbg3 : dbg1);
+                _finalColor.rgb = reg < 1.0 ? dbgL : (reg < 2.0 ? dbgM : dbg1);
             }
 #endif
         }
