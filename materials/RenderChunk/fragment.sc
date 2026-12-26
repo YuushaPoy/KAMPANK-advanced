@@ -73,6 +73,8 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_TEBAL 0.12
 #define SSR_M_CERMIN 0.55
 #define SSR_M_REKURSIF 0.25
+#define SSR_M_LAMPU0 0.4
+#define SSR_M_LAMPU1 0.8
 #define SSR_M_NORMALMAP 0.3
 #define WATER_SPEC_KASAR 0.2
 #define AIR_TEMBUS 1
@@ -1195,7 +1197,7 @@ void main() {
     }
 #if SSR_METAL && !defined(SEASONS)
     {
-        float ssrAktif = smoothstep(0.05, 0.3, wk) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
+        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
         if (metalic && ssrAktif > 0.001) {
             vec3 NmS = N;
             if (sheetOn) {
@@ -1504,7 +1506,7 @@ void main() {
     }
 #if SSR_METAL && !defined(SEASONS)
     {
-        float ssrAktif = smoothstep(0.05, 0.3, wk) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
+        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
         if (metalic && ssrAktif > 0.001) {
             vec3 NmS = N;
             if (sheetOn) {
