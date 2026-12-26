@@ -56,10 +56,9 @@ uniform vec4 GameTimeOfDay;
 #define SSR_DASAR 0.45
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
-#define SUNRAY_AKTIF 1
-#define SUNRAY_DBG 0
-#define SUNRAY_KUAT 1.1
-#define SUNRAY_N 12
+#define SSR_METAL 1
+#define SSR_M_LANGKAH 16
+#define SSR_M_TEBAL 0.12
 #define WATER_SPEC_KASAR 0.2
 #define AIR_TEMBUS 1
 #define AIR_REFRAKSI 0.25
@@ -90,9 +89,16 @@ uniform vec4 GameTimeOfDay;
 
 SAMPLER2D_AUTOREG(s_MatTexture);
 SAMPLER2D_AUTOREG(s_LightMapTexture);
-#if (defined(TRANSPARENT) || (SUNRAY_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)))) && !defined(SEASONS)
+#if defined(TRANSPARENT) && !defined(SEASONS)
 SAMPLER2D_AUTOREG(s_ScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_SceneDepthBuffer, 0);
+#endif
+#if SSR_METAL && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+SAMPLER2D_AUTOREG(s_PrevScreenBuffer);
+SAMPLER2D_HIGHP_AUTOREG(s_PrevSceneDepthBuffer, 0);
+uniform mat4 PrevViewProj;
+uniform vec4 CameraPosition;
+uniform vec4 LastCameraPosition;
 #endif
 #if defined(SEASONS)
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -403,24 +409,39 @@ vec3 glowBloom(vec3 g) {
     return mix(g, vec3_splat(l * 1.15), w);
 }
 
-#if SUNRAY_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-float screenSunRays(vec2 screenUV, vec2 sunUV, vec2 fragXY) {
-    vec2 rayStep = (sunUV - screenUV) * (1.0 / float(SUNRAY_N));
-    float rayJit = fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
-    vec2 sampleUV = screenUV + rayStep * (rayJit - 0.5);
-    float illumination = 0.0;
-    float weight = 1.0;
-    for (int i = 0; i < SUNRAY_N; i++) {
-        sampleUV += rayStep;
-        vec2 uv = clamp(sampleUV, vec2(0.002, 0.002), vec2(0.998, 0.998));
-        vec3 sampleColor = texture2DLod(s_ScreenBuffer, uv, 0.0).rgb;
-        float sceneDepth = texture2DLod(s_SceneDepthBuffer, uv, 0.0).r;
-        float skyVisibility = smoothstep(0.9995, 1.0, sceneDepth);
-        float brightness = dot(sampleColor, vec3(0.2126, 0.7152, 0.0722));
-        illumination += max(brightness - 0.58, 0.0) * skyVisibility * weight;
-        weight *= 0.9;
+#if SSR_METAL && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
+    vec3 camDelta = CameraPosition.xyz - LastCameraPosition.xyz;
+    float jit = fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
+    float t = 0.35 * (0.6 + 0.8 * jit);
+    vec3 o = wp + N * 0.03 + camDelta;
+    for (int i = 0; i < SSR_M_LANGKAH; i++) {
+        vec3 p = o + R * t;
+        vec4 c = mul(PrevViewProj, vec4(p, 1.0));
+        if (c.w <= 0.0) {
+            return vec4_splat(0.0);
+        }
+        vec2 uv = c.xy / c.w * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+            return vec4_splat(0.0);
+        }
+        highp float dRay = c.z / c.w;
+#if BGFX_SHADER_LANGUAGE_GLSL
+        dRay = dRay * 0.5 + 0.5;
+#endif
+        highp float dScn = texture2DLod(s_PrevSceneDepthBuffer, uv, 0.0).r;
+        highp float invRay = max(1.0 - dRay, 0.000001);
+        highp float invScn = 1.0 - dScn;
+        highp float r = invScn / invRay;
+        if (r > 1.0 && r < 1.0 + SSR_M_TEBAL) {
+            vec2 e = min(uv, 1.0 - uv);
+            float edge = smoothstep(0.0, 0.08, min(e.x, e.y));
+            float jauh = 1.0 - smoothstep(14.0, 30.0, t);
+            return vec4(texture2DLod(s_PrevScreenBuffer, uv, 0.0).rgb, edge * jauh);
+        }
+        t *= 1.2;
     }
-    return illumination * (1.0 / float(SUNRAY_N));
+    return vec4_splat(0.0);
 }
 #endif
 
@@ -1086,6 +1107,12 @@ void main() {
 #if (1)
         _finalColor.rgb += specCol * ggxSunSpec(NmG, V, specS, 0.18, vec3_splat(0.3) * metalAmt) * specGate * pow(1.0 - saturate(shadow / 0.65), 2.0) * (1.0 - awKena);
 #endif
+#if SSR_METAL && !defined(SEASONS)
+        {
+            vec4 ssrM = ssrMetal(wp, Rm, N, gl_FragCoord.xy);
+            _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(fr.x * 1.3));
+        }
+#endif
         _finalColor.rgb = mix(sebelumMetal, _finalColor.rgb, metalAktif);
     }
 
@@ -1379,6 +1406,12 @@ void main() {
 
 #if (1)
         _finalColor.rgb += specCol * ggxSunSpec(NmG, V, specS, 0.18, vec3_splat(0.3) * metalAmt) * specGate * pow(1.0 - saturate(shadow / 0.65), 2.0) * (1.0 - awKena);
+#endif
+#if SSR_METAL && !defined(SEASONS)
+        {
+            vec4 ssrM = ssrMetal(wp, Rm, N, gl_FragCoord.xy);
+            _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(fr.x * 1.3));
+        }
 #endif
         _finalColor.rgb = mix(sebelumMetal, _finalColor.rgb, metalAktif);
     }
@@ -1761,36 +1794,6 @@ void main() {
         if ((0) == 4) nbDbg = fclr.rgb;
         if ((0) == 5) nbDbg = vec3(nbLamaSoft, nbNW, nbConf);
         _finalColor.rgb = nbDbg;
-    }
-#endif
-
-#if SUNRAY_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-    if (!udw && !akhir && isnether < 0.5) {
-        vec3 raySunDir = normalize(sunGlowDir());
-        vec4 raySunClip = mul(u_viewProj, vec4(wp + raySunDir * (1000.0), 1.0));
-        if (raySunClip.w > 0.0) {
-            vec2 raySunUV = raySunClip.xy / raySunClip.w * 0.5 + 0.5;
-            vec2 rayScreenSize = vec2(textureSize(s_ScreenBuffer, 0));
-            vec2 rayScreenUV = gl_FragCoord.xy / max(rayScreenSize, vec2_splat(1.0));
-            float rayDay = smoothstep(-0.08, 0.12, raySunDir.y);
-            float rayWeather = 1.0 - hujand * 0.85;
-            float raySky = smoothstep(0.1, 0.5, v_lightmapUV.y);
-            float rayMask = step(0.0, raySunUV.x) * step(raySunUV.x, 1.0)
-                * step(0.0, raySunUV.y) * step(raySunUV.y, 1.0);
-            float rayAmount = screenSunRays(rayScreenUV, raySunUV, gl_FragCoord.xy) * rayDay * rayWeather * raySky * rayMask * SUNRAY_KUAT;
-            _finalColor.rgb += vec3(1.0, 0.82, 0.58) * rayAmount;
-#if SUNRAY_DBG == 1
-            float rayCopyOk = step(2.0, rayScreenSize.x);
-            _finalColor.rgb = vec3(rayMask, raySky * rayDay, rayCopyOk);
-#elif SUNRAY_DBG == 2
-            _finalColor.rgb = vec3_splat(saturate(screenSunRays(rayScreenUV, raySunUV, gl_FragCoord.xy) * 6.0));
-#endif
-        }
-#if SUNRAY_DBG
-        else {
-            _finalColor.rgb = vec3(1.0, 0.0, 1.0);
-        }
-#endif
     }
 #endif
 
