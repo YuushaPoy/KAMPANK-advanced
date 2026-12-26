@@ -57,7 +57,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SSR_METAL 1
-#define SSR_M_DBG 1
+#define SSR_M_DBG 3
 #define SSR_M_LANGKAH 16
 #define SSR_M_TEBAL 0.12
 #define WATER_SPEC_KASAR 0.2
@@ -1119,6 +1119,18 @@ void main() {
                 float okSz = step(2.0, float(textureSize(s_PrevScreenBuffer, 0).x));
                 _finalColor.rgb = vec3(okSz, step(dsc, 0.9999) * step(2.0, dsz.x), step(0.001, ssrM.a));
             }
+#elif SSR_M_DBG == 3
+            {
+                vec4 sc0 = mul(PrevViewProj, vec4(wp + CameraPosition.xyz - LastCameraPosition.xyz, 1.0));
+                vec2 suv = sc0.xy / sc0.w * 0.5 + 0.5;
+                vec2 fuv = gl_FragCoord.xy / max(vec2(textureSize(s_PrevSceneDepthBuffer, 0)), vec2_splat(1.0));
+                float okUv = step(max(abs(suv.x - fuv.x), abs(suv.y - fuv.y)), 0.03);
+                float ndc0 = sc0.z / sc0.w;
+                float scn0 = texture2DLod(s_PrevSceneDepthBuffer, suv, 0.0).r;
+                float rA = (1.0 - scn0) / max(1.0 - (ndc0 * 0.5 + 0.5), 0.000001);
+                float rB = (1.0 - scn0) / max(1.0 - ndc0, 0.000001);
+                _finalColor.rgb = vec3(okUv, step(abs(rA - 1.0), 0.1), step(abs(rB - 1.0), 0.1));
+            }
 #elif SSR_M_DBG == 2
             _finalColor.rgb = vec3(step(0.001, abs(PrevViewProj[0][0] - 1.0)), step(0.001, abs(CameraPosition.x) + abs(CameraPosition.z)), step(0.0001, abs(CameraPosition.x - LastCameraPosition.x) + abs(CameraPosition.z - LastCameraPosition.z)));
 #endif
@@ -1428,6 +1440,18 @@ void main() {
                 float dsc = texture2DLod(s_PrevSceneDepthBuffer, gl_FragCoord.xy / max(dsz, vec2_splat(1.0)), 0.0).r;
                 float okSz = step(2.0, float(textureSize(s_PrevScreenBuffer, 0).x));
                 _finalColor.rgb = vec3(okSz, step(dsc, 0.9999) * step(2.0, dsz.x), step(0.001, ssrM.a));
+            }
+#elif SSR_M_DBG == 3
+            {
+                vec4 sc0 = mul(PrevViewProj, vec4(wp + CameraPosition.xyz - LastCameraPosition.xyz, 1.0));
+                vec2 suv = sc0.xy / sc0.w * 0.5 + 0.5;
+                vec2 fuv = gl_FragCoord.xy / max(vec2(textureSize(s_PrevSceneDepthBuffer, 0)), vec2_splat(1.0));
+                float okUv = step(max(abs(suv.x - fuv.x), abs(suv.y - fuv.y)), 0.03);
+                float ndc0 = sc0.z / sc0.w;
+                float scn0 = texture2DLod(s_PrevSceneDepthBuffer, suv, 0.0).r;
+                float rA = (1.0 - scn0) / max(1.0 - (ndc0 * 0.5 + 0.5), 0.000001);
+                float rB = (1.0 - scn0) / max(1.0 - ndc0, 0.000001);
+                _finalColor.rgb = vec3(okUv, step(abs(rA - 1.0), 0.1), step(abs(rB - 1.0), 0.1));
             }
 #elif SSR_M_DBG == 2
             _finalColor.rgb = vec3(step(0.001, abs(PrevViewProj[0][0] - 1.0)), step(0.001, abs(CameraPosition.x) + abs(CameraPosition.z)), step(0.0001, abs(CameraPosition.x - LastCameraPosition.x) + abs(CameraPosition.z - LastCameraPosition.z)));
