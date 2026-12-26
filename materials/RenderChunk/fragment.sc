@@ -449,9 +449,16 @@ float oreGlowCode(float a) {
 
 //bloom
 #if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-vec3 bloomPrev(vec2 fragXY) {
+vec3 bloomPrev(vec3 wp, vec2 fragXY) {
     vec2 sz = max(vec2(textureSize(s_PrevSceneDepthBuffer, 0)), vec2_splat(1.0));
     vec2 uv = fragXY / sz;
+    vec4 pc = mul(PrevViewProj, vec4(wp + (CameraPosition.xyz - LastCameraPosition.xyz), 1.0));
+    if (pc.w > 0.0) {
+        vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
+        if (puv.x > 0.0 && puv.x < 1.0 && puv.y > 0.0 && puv.y < 1.0) {
+            uv = puv;
+        }
+    }
     float ang0 = 6.2831853 * fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
     vec3 sum = vec3_splat(0.0);
     float wsum = 0.0;
@@ -1893,7 +1900,7 @@ void main() {
 #endif
 
 #if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-    _finalColor.rgb += bloomPrev(gl_FragCoord.xy) * (BLOOM_KUAT * (1.0 - 0.5 * wk));
+    _finalColor.rgb += bloomPrev(wp, gl_FragCoord.xy) * (BLOOM_KUAT * (1.0 - 0.5 * wk));
 #endif
 
 #if defined(OPAQUE)
