@@ -56,6 +56,10 @@ uniform vec4 GameTimeOfDay;
 #define SSR_DASAR 0.45
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
+#define DAUN_TEMBUS 1
+#define DAUN_KUAT 1.1
+#define DAUN_TAJAM 2.5
+#define KACA_HALUS 1
 #define SSR_METAL 1
 #define SSR_K_LANGKAH 20
 #define SSR_K_RASIO 1.2
@@ -1618,6 +1622,16 @@ void main() {
         }
     }
 
+#if DAUN_TEMBUS && !defined(SEASONS)
+    {
+        float lfKubus = 1.0 - step(0.3, abs(Ng.x)) * step(0.3, abs(Ng.z));
+        float lfHijau = smoothstep(0.0, 0.08, diffuse.g - max(diffuse.r, diffuse.b) * 0.9);
+        float lfBelakang = pow(saturate(dot(-V, specS)), DAUN_TAJAM);
+        float lfSinar = wk * uv1.y * (1.0 - glowShN) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
+        _finalColor.rgb += diffuse.rgb * vec3(0.85, 1.0, 0.35) * (DAUN_KUAT * lfKubus * lfHijau * lfBelakang * lfSinar);
+    }
+#endif
+
 #elif defined(TRANSPARENT)
     bool banyu = (kolor.b > kolor.g || kolor.b > kolor.r);
 
@@ -1916,6 +1930,18 @@ void main() {
     {
         float kcLum = dot(_finalColor.rgb, vec3(0.299, 0.587, 0.114));
         vec2 kcGrad = vec2(dFdx(kcLum), dFdy(kcLum));
+#if KACA_HALUS
+        {
+            vec2 kcTs = 1.0 / vec2(textureSize(s_MatTexture, 0));
+            vec3 kcLw = vec3(0.299, 0.587, 0.114);
+            float kcLx = dot(texture2DLod(s_MatTexture, v_texcoord0 + vec2(kcTs.x, 0.0), 0.0).rgb - texture2DLod(s_MatTexture, v_texcoord0 - vec2(kcTs.x, 0.0), 0.0).rgb, kcLw) * 0.5;
+            float kcLy = dot(texture2DLod(s_MatTexture, v_texcoord0 + vec2(0.0, kcTs.y), 0.0).rgb - texture2DLod(s_MatTexture, v_texcoord0 - vec2(0.0, kcTs.y), 0.0).rgb, kcLw) * 0.5;
+            vec2 kcDx = dFdx(v_texcoord0);
+            vec2 kcDy = dFdy(v_texcoord0);
+            vec2 kcG = vec2(kcLx, kcLy) / kcTs;
+            kcGrad = vec2(dot(kcG, kcDx), dot(kcG, kcDy));
+        }
+#endif
         vec2 kcNv = mul(u_view, vec4(N, 0.0)).xy;
         if (!banyu && !udw && _finalColor.a < 0.98) {
             vec2 kcOff = kcGrad * KACA_TEKSTUR + kcNv * ((1.0 - saturate(NdotV)) * KACA_SUDUT);
