@@ -404,9 +404,9 @@ vec3 glowBloom(vec3 g) {
 }
 
 #if SUNRAY_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-float screenSunRays(vec2 screenUV, vec2 sunUV) {
+float screenSunRays(vec2 screenUV, vec2 sunUV, vec2 fragXY) {
     vec2 rayStep = (sunUV - screenUV) * (1.0 / float(SUNRAY_N));
-    float rayJit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float rayJit = fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
     vec2 sampleUV = screenUV + rayStep * (rayJit - 0.5);
     float illumination = 0.0;
     float weight = 1.0;
@@ -1777,13 +1777,13 @@ void main() {
             float raySky = smoothstep(0.1, 0.5, v_lightmapUV.y);
             float rayMask = step(0.0, raySunUV.x) * step(raySunUV.x, 1.0)
                 * step(0.0, raySunUV.y) * step(raySunUV.y, 1.0);
-            float rayAmount = screenSunRays(rayScreenUV, raySunUV) * rayDay * rayWeather * raySky * rayMask * SUNRAY_KUAT;
+            float rayAmount = screenSunRays(rayScreenUV, raySunUV, gl_FragCoord.xy) * rayDay * rayWeather * raySky * rayMask * SUNRAY_KUAT;
             _finalColor.rgb += vec3(1.0, 0.82, 0.58) * rayAmount;
 #if SUNRAY_DBG == 1
             float rayCopyOk = step(2.0, rayScreenSize.x);
             _finalColor.rgb = vec3(rayMask, raySky * rayDay, rayCopyOk);
 #elif SUNRAY_DBG == 2
-            _finalColor.rgb = vec3_splat(saturate(screenSunRays(rayScreenUV, raySunUV) * 6.0));
+            _finalColor.rgb = vec3_splat(saturate(screenSunRays(rayScreenUV, raySunUV, gl_FragCoord.xy) * 6.0));
 #endif
         }
 #if SUNRAY_DBG
