@@ -1,0 +1,19 @@
+{
+    "name": "PrevDataBuffer",
+    "register_slot": 10,
+    "binding_slot": 10,
+    "type": "texture2D",
+    "precision": "lowp",
+    "access": "undefined",
+    "texture_format": "",
+    "default_texture": "black",
+    "unordered_access": false,
+    "slot_count": 1,
+    "texture_path": "",
+    "unknown": 0,
+    "sampler_state": {
+        "filter": "Bilinear",
+        "wrapping": "Clamp"
+    },
+    "custom_type_info": {}
+}

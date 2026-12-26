@@ -1,0 +1,11 @@
+{
+    "name": "DataPass",
+    "type": "vec4",
+    "count": 1,
+    "default": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+    ]
+}

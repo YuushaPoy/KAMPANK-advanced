@@ -57,11 +57,10 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SSR_METAL 1
-#define BLOOM_PREV 1
-#define BLOOM_N 8
-#define BLOOM_R 0.06
-#define BLOOM_LUM0 0.8
-#define BLOOM_KUAT 0.7
+#define BLOOM_DATA 1
+#define BLOOM_N 12
+#define BLOOM_R 0.07
+#define BLOOM_KUAT 2.2
 #define SSR_M_LANGKAH 24
 #define SSR_M_RASIO 1.15
 #define SSR_M_JAUH0 28.0
@@ -102,12 +101,14 @@ SAMPLER2D_AUTOREG(s_LightMapTexture);
 SAMPLER2D_AUTOREG(s_ScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_SceneDepthBuffer, 0);
 #endif
-#if (SSR_METAL || BLOOM_PREV) && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+#if (SSR_METAL || BLOOM_DATA) && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
 SAMPLER2D_AUTOREG(s_PrevScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_PrevSceneDepthBuffer, 0);
 uniform mat4 PrevViewProj;
 uniform vec4 CameraPosition;
 uniform vec4 LastCameraPosition;
+SAMPLER2D_AUTOREG(s_PrevDataBuffer);
+uniform vec4 DataPass;
 #endif
 #if defined(SEASONS)
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -411,7 +412,7 @@ float oreGlowCode(float a) {
 }
 
 //bloom
-#if BLOOM_PREV && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+#if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
 vec3 bloomPrev(vec2 fragXY) {
     vec2 sz = max(vec2(textureSize(s_PrevSceneDepthBuffer, 0)), vec2_splat(1.0));
     vec2 uv = fragXY / sz;
@@ -421,15 +422,10 @@ vec3 bloomPrev(vec2 fragXY) {
     for (int i = 0; i < BLOOM_N; i++) {
         float f = (float(i) + 0.5) / float(BLOOM_N);
         float a = ang0 + float(i) * 2.3999632;
-        vec2 o = vec2(cos(a) * 0.5625, sin(a)) * (BLOOM_R * f);
+        vec2 o = vec2(cos(a) * 0.5625, sin(a)) * (BLOOM_R * f * f);
         vec2 suv = clamp(uv + o, vec2(0.002, 0.002), vec2(0.998, 0.998));
-        vec3 c = texture2DLod(s_PrevScreenBuffer, suv, 0.0).rgb;
-        float d = texture2DLod(s_PrevSceneDepthBuffer, suv, 0.0).r;
-        float lum = dot(c, vec3(0.299, 0.587, 0.114));
-        float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-        float m = smoothstep(BLOOM_LUM0, 1.0, lum) * smoothstep(0.15, 0.4, sat) * (1.0 - smoothstep(0.9990, 0.9998, d));
-        float w = 1.0 - f;
-        sum += c * (m * w);
+        float w = 1.0 - f * 0.6;
+        sum += texture2DLod(s_PrevDataBuffer, suv, 0.0).rgb * w;
         wsum += w;
     }
     return sum / max(wsum, 0.0001);
@@ -855,6 +851,14 @@ void main() {
         float sheetGlow = step(0.004, max(sheetEmi.r, max(sheetEmi.g, sheetEmi.b)));
         oreTex = vec4(sheetEmi, mix(249.0, 252.0, sheetGlow) / 255.0);
     }
+
+#if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+    if (DataPass.x > 0.5) {
+        float dpGlow = (v_ditheringAndMaskTinting.y > 0.5) ? 0.0 : oreGlowCode(oreTex.w);
+        gl_FragColor = vec4(oreTex.rgb * dpGlow, dpGlow);
+        return;
+    }
+#endif
 
     float goa = smoothstep(0.5, 0.0, uv1.y);
     float wk = texture2D(s_LightMapTexture, vec2(0.0, 1.0)).r;
@@ -1850,8 +1854,8 @@ void main() {
     }
 #endif
 
-#if BLOOM_PREV && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-    _finalColor.rgb += bloomPrev(gl_FragCoord.xy) * BLOOM_KUAT;
+#if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+    _finalColor.rgb += bloomPrev(gl_FragCoord.xy) * (BLOOM_KUAT * (1.0 - 0.5 * wk));
 #endif
 
 #if defined(OPAQUE)
