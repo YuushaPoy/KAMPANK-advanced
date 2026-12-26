@@ -79,7 +79,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_JAUH0 28.0
 #define SSR_M_JAUH1 60.0
 #define SSR_M_TEBAL 0.12
-#define SSR_M_TEBAL_LINTAS 0.6
+#define SSR_M_TEBAL_LINTAS 0.05
 #define SSR_M_CERMIN 0.55
 #define SSR_M_REKURSIF 0.25
 #define SSR_M_LAMPU0 0.4
@@ -528,7 +528,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
         float r = e.z;
         bool kena = false;
         if (r > 1.0) {
-            if (depan && r < 1.0 + SSR_M_TEBAL_LINTAS) {
+            if (depan) {
                 float lo = tPrev;
                 float hi = t;
                 for (int k = 0; k < 4; k++) {
@@ -540,9 +540,13 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
                         lo = mid;
                     }
                 }
-                t = hi;
-                kena = true;
-            } else if (r < 1.0 + SSR_M_TEBAL) {
+                vec3 ev = ssrEval(o, R, hi);
+                if (ev.z > 1.0 && ev.z < 1.0 + SSR_M_TEBAL_LINTAS) {
+                    t = hi;
+                    kena = true;
+                }
+            }
+            if (!kena && !depan && r < 1.0 + SSR_M_TEBAL) {
                 kena = true;
             }
         }
