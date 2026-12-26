@@ -57,6 +57,11 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SSR_METAL 1
+#define BLOOM_PREV 1
+#define BLOOM_N 8
+#define BLOOM_R 0.06
+#define BLOOM_LUM0 0.8
+#define BLOOM_KUAT 0.7
 #define SSR_M_LANGKAH 24
 #define SSR_M_RASIO 1.15
 #define SSR_M_JAUH0 28.0
@@ -97,7 +102,7 @@ SAMPLER2D_AUTOREG(s_LightMapTexture);
 SAMPLER2D_AUTOREG(s_ScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_SceneDepthBuffer, 0);
 #endif
-#if SSR_METAL && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+#if (SSR_METAL || BLOOM_PREV) && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
 SAMPLER2D_AUTOREG(s_PrevScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_PrevSceneDepthBuffer, 0);
 uniform mat4 PrevViewProj;
@@ -406,6 +411,31 @@ float oreGlowCode(float a) {
 }
 
 //bloom
+#if BLOOM_PREV && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+vec3 bloomPrev(vec2 fragXY) {
+    vec2 sz = max(vec2(textureSize(s_PrevSceneDepthBuffer, 0)), vec2_splat(1.0));
+    vec2 uv = fragXY / sz;
+    float ang0 = 6.2831853 * fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
+    vec3 sum = vec3_splat(0.0);
+    float wsum = 0.0;
+    for (int i = 0; i < BLOOM_N; i++) {
+        float f = (float(i) + 0.5) / float(BLOOM_N);
+        float a = ang0 + float(i) * 2.3999632;
+        vec2 o = vec2(cos(a) * 0.5625, sin(a)) * (BLOOM_R * f);
+        vec2 suv = clamp(uv + o, vec2(0.002, 0.002), vec2(0.998, 0.998));
+        vec3 c = texture2DLod(s_PrevScreenBuffer, suv, 0.0).rgb;
+        float d = texture2DLod(s_PrevSceneDepthBuffer, suv, 0.0).r;
+        float lum = dot(c, vec3(0.299, 0.587, 0.114));
+        float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+        float m = smoothstep(BLOOM_LUM0, 1.0, lum) * smoothstep(0.15, 0.4, sat) * (1.0 - smoothstep(0.9990, 0.9998, d));
+        float w = 1.0 - f;
+        sum += c * (m * w);
+        wsum += w;
+    }
+    return sum / max(wsum, 0.0001);
+}
+#endif
+
 vec3 glowBloom(vec3 g) {
     g *= (1.6);
     float l = dot(g, vec3(0.299, 0.587, 0.114));
@@ -1818,6 +1848,10 @@ void main() {
         if ((0) == 5) nbDbg = vec3(nbLamaSoft, nbNW, nbConf);
         _finalColor.rgb = nbDbg;
     }
+#endif
+
+#if BLOOM_PREV && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+    _finalColor.rgb += bloomPrev(gl_FragCoord.xy) * BLOOM_KUAT;
 #endif
 
 #if defined(OPAQUE)
