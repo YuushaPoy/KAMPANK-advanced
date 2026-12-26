@@ -79,7 +79,8 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_JAUH0 28.0
 #define SSR_M_JAUH1 60.0
 #define SSR_M_TEBAL 0.12
-#define SSR_M_TEBAL_LINTAS 0.05
+#define SSR_M_TEBAL_LINTAS 0.06
+#define SSR_M_KONT 0.25
 #define SSR_M_CERMIN 0.55
 #define SSR_M_REKURSIF 0.25
 #define SSR_M_LAMPU0 0.4
@@ -494,10 +495,10 @@ vec3 glowBloom(vec3 g) {
 }
 
 #if SSR_METAL && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-vec3 ssrEval(vec3 o, vec3 R, float t) {
+vec4 ssrEval(vec3 o, vec3 R, float t) {
     vec4 c = mul(PrevViewProj, vec4(o + R * t, 1.0));
     if (c.w <= 0.0) {
-        return vec3(-1.0, -1.0, -1.0);
+        return vec4(-1.0, -1.0, -1.0, 1.0);
     }
     vec2 uv = c.xy / c.w * 0.5 + 0.5;
     highp float dRay = c.z / c.w;
@@ -506,7 +507,7 @@ vec3 ssrEval(vec3 o, vec3 R, float t) {
 #endif
     highp float dScn = texture2DLod(s_PrevSceneDepthBuffer, clamp(uv, 0.001, 0.999), 0.0).r;
     highp float r = (1.0 - dScn) / max(1.0 - dRay, 0.000001);
-    return vec3(uv, r);
+    return vec4(uv, r, c.w);
 }
 
 vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
@@ -515,9 +516,10 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
     float t = 0.35 * (0.9 + 0.2 * jit);
     vec3 o = wp + N * 0.03 + camDelta;
     float tPrev = t;
-    bool depan = false;
+    bool behindPrev = false;
+    float wSPrev = 0.0;
     for (int i = 0; i < SSR_M_LANGKAH; i++) {
-        vec3 e = ssrEval(o, R, t);
+        vec4 e = ssrEval(o, R, t);
         if (e.x < -0.5) {
             return vec4_splat(0.0);
         }
@@ -526,32 +528,31 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
             return vec4_splat(0.0);
         }
         float r = e.z;
+        float wS = e.w / max(r, 0.0001);
+        bool behind = r > 1.0;
         bool kena = false;
-        if (r > 1.0) {
-            if (depan) {
-                float lo = tPrev;
-                float hi = t;
-                for (int k = 0; k < 4; k++) {
-                    float mid = (lo + hi) * 0.5;
-                    vec3 em = ssrEval(o, R, mid);
-                    if (em.z > 1.0) {
-                        hi = mid;
-                    } else {
-                        lo = mid;
-                    }
-                }
-                vec3 ev = ssrEval(o, R, hi);
-                if (ev.z > 1.0 && ev.z < 1.0 + SSR_M_TEBAL_LINTAS) {
-                    t = hi;
-                    kena = true;
+        if (behind && r < 1.0 + SSR_M_TEBAL) {
+            kena = true;
+        } else if (i > 0 && behind != behindPrev && abs(wS - wSPrev) < SSR_M_KONT * wS) {
+            float lo = tPrev;
+            float hi = t;
+            for (int k = 0; k < 5; k++) {
+                float mid = (lo + hi) * 0.5;
+                vec4 em = ssrEval(o, R, mid);
+                if ((em.z > 1.0) == behindPrev) {
+                    lo = mid;
+                } else {
+                    hi = mid;
                 }
             }
-            if (!kena && !depan && r < 1.0 + SSR_M_TEBAL) {
+            vec4 ev = ssrEval(o, R, hi);
+            if (abs(ev.z - 1.0) < SSR_M_TEBAL_LINTAS) {
+                t = hi;
                 kena = true;
             }
         }
         if (kena) {
-            vec3 eh = ssrEval(o, R, t);
+            vec4 eh = ssrEval(o, R, t);
             vec2 uvh = clamp(eh.xy, 0.0, 1.0);
             vec2 em = min(uvh, 1.0 - uvh);
             float edge = smoothstep(0.0, 0.08, min(em.x, em.y));
@@ -559,7 +560,8 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
             float metalHit = texture2DLod(s_PrevDataBuffer, uvh, 0.0).a;
             return vec4(texture2DLod(s_PrevScreenBuffer, uvh, 0.0).rgb, edge * jauh * mix(1.0, SSR_M_REKURSIF, metalHit));
         }
-        depan = (r <= 1.0);
+        behindPrev = behind;
+        wSPrev = wS;
         tPrev = t;
         t *= SSR_M_RASIO;
     }
