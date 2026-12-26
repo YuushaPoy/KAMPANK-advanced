@@ -57,6 +57,11 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SSR_METAL 1
+#define SSR_K_LANGKAH 20
+#define SSR_K_RASIO 1.2
+#define SSR_K_TEBAL 0.22
+#define SSR_K_JAUH0 10.0
+#define SSR_K_JAUH1 24.0
 #define BLOOM_DATA 1
 #define BLOOM_N 12
 #define BLOOM_R 0.07
@@ -115,7 +120,10 @@ SAMPLER2D_AUTOREG(s_SeasonsTexture);
 #endif
 
 #if defined(TRANSPARENT) && !defined(SEASONS)
-vec3 ssrPantul(vec3 base, vec3 wp, vec3 nd, float kuat)
+highp float airDz(highp vec4 c);
+highp vec2 airUv(highp vec4 c);
+
+vec3 ssrPantul(vec3 base, vec3 wp, vec3 nd, float kuat, vec2 fxy)
 {
     float d = sqrt(dot(wp, wp));
     if (d < 0.0001 || d > 96.0) {
@@ -149,21 +157,47 @@ vec3 ssrPantul(vec3 base, vec3 wp, vec3 nd, float kuat)
     if (dot(nd, nd) > 0.5) {
         nn = nd;
     }
-    vec4 c = mul(u_viewProj, vec4(wp + (rd - (2.0 * (dot(nn, rd) * nn))) * 24.0, 1.0));
-    if (c.w <= 0.0) {
+    vec3 R = rd - 2.0 * dot(nn, rd) * nn;
+    highp vec4 k1 = mul(u_viewProj, vec4(wp, 1.0));
+    highp vec4 k2 = mul(u_viewProj, vec4(wp * 2.0, 1.0));
+    highp float kw1 = max(k1.w, 0.0001);
+    highp float kd1 = airDz(k1);
+    highp float kb = (kd1 - airDz(k2)) * 2.0 * kw1;
+    highp float ka = kd1 - kb / kw1;
+    float t = 0.5 * (0.7 + 0.3 * fract(52.9829189 * fract(dot(fxy, vec2(0.06711056, 0.00583715)))));
+    vec2 hitUv = vec2(0.5, 0.5);
+    float hit = 0.0;
+    float hitT = 0.0;
+    for (int i = 0; i < SSR_K_LANGKAH; i++) {
+        highp vec4 c = mul(u_viewProj, vec4(wp + R * t, 1.0));
+        if (c.w <= 0.0) {
+            break;
+        }
+        highp vec2 uv = airUv(c);
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+            break;
+        }
+        highp float dS = texture2DLod(s_SceneDepthBuffer, uv, 0.0).r;
+        if (dS < 0.9995) {
+            highp float wS = max(kb / min(dS - ka, -0.0000001), 0.0001);
+            highp float r = c.w / wS;
+            if (r > 1.0 && r < 1.0 + SSR_K_TEBAL) {
+                hit = 1.0;
+                hitUv = uv;
+                hitT = t;
+                break;
+            }
+        }
+        t *= SSR_K_RASIO;
+    }
+    if (hit < 0.5) {
         return base;
     }
-    vec2 uv = (c.xy / c.w) * 0.5 + 0.5;
-#if (BGFX_SHADER_LANGUAGE_GLSL ? 0 : 1)
-    uv.y = 1.0 - uv.y;
-#endif
-    vec2 m = max(-uv, uv - 1.0);
-    float e = clamp(max(max(m.x, m.y), 0.0) / 0.3, 0.0, 1.0);
-    float a = 1.0 - (e * (e * (3.0 - (2.0 * e))));
-    vec2 suv = clamp(1.0 - abs(1.0 - abs(uv)), 0.002, 0.998);
-    vec3 col = texture2DLod(s_ScreenBuffer, suv, 0.0).xyz;
-    float langit = smoothstep(0.9995, 1.0, texture2DLod(s_SceneDepthBuffer, suv, 0.0).r);
-    return mix(base, col, clamp(max(f5, SSR_DASAR) * SSR_KUAT * kuat, 0.0, 1.0) * a * (1.0 - langit) * miring * jarak);
+    vec2 em = min(hitUv, 1.0 - hitUv);
+    float tepi = smoothstep(0.0, 0.08, min(em.x, em.y));
+    float jauhHit = 1.0 - smoothstep(SSR_K_JAUH0, SSR_K_JAUH1, hitT);
+    vec3 col = texture2DLod(s_ScreenBuffer, hitUv, 0.0).xyz;
+    return mix(base, col, clamp(max(f5, SSR_DASAR) * SSR_KUAT * kuat, 0.0, 1.0) * tepi * jauhHit * miring * jarak);
 }
 
 //kedalaman air
@@ -1582,7 +1616,7 @@ void main() {
         }
 
         if (!udw) {
-            _finalColor.rgb = ssrPantul(_finalColor.rgb, wp, vec3_splat(0.0), 1.0);
+            _finalColor.rgb = ssrPantul(_finalColor.rgb, wp, vec3_splat(0.0), 1.0, gl_FragCoord.xy);
         }
     }
 
@@ -1765,7 +1799,7 @@ void main() {
             _finalColor.rgb = mix(airHasil, vec3(0.92, 0.97, 1.0), saturate(airBuih));
             _finalColor.a = 1.0;
 #endif
-            _finalColor.rgb = ssrPantul(_finalColor.rgb, wp, ssrNd, 1.0);
+            _finalColor.rgb = ssrPantul(_finalColor.rgb, wp, ssrNd, 1.0, gl_FragCoord.xy);
         }
     }
 
@@ -1832,7 +1866,7 @@ void main() {
     }
 #endif
     if (udw) {
-        _finalColor.rgb = ssrPantul(_finalColor.rgb, wp, vec3_splat(0.0), 1.0);
+        _finalColor.rgb = ssrPantul(_finalColor.rgb, wp, vec3_splat(0.0), 1.0, gl_FragCoord.xy);
         _finalColor.rgb = udwKabut(_finalColor.rgb, udwFogCol, lenWp);
     }
 #endif
