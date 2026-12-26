@@ -72,6 +72,8 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_JAUH1 60.0
 #define SSR_M_TEBAL 0.12
 #define SSR_M_CERMIN 0.55
+#define SSR_M_REKURSIF 0.25
+#define SSR_M_NORMALMAP 0.3
 #define WATER_SPEC_KASAR 0.2
 #define AIR_TEMBUS 1
 #define AIR_REFRAKSI 0.25
@@ -477,7 +479,7 @@ vec3 glowBloom(vec3 g) {
 vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
     vec3 camDelta = CameraPosition.xyz - LastCameraPosition.xyz;
     float jit = fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
-    float t = 0.35 * (0.6 + 0.8 * jit);
+    float t = 0.35 * (0.9 + 0.2 * jit);
     vec3 o = wp + N * 0.03 + camDelta;
     for (int i = 0; i < SSR_M_LANGKAH; i++) {
         vec3 p = o + R * t;
@@ -501,7 +503,8 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
             vec2 e = min(uv, 1.0 - uv);
             float edge = smoothstep(0.0, 0.08, min(e.x, e.y));
             float jauh = 1.0 - smoothstep(SSR_M_JAUH0, SSR_M_JAUH1, t);
-            return vec4(texture2DLod(s_PrevScreenBuffer, uv, 0.0).rgb, edge * jauh);
+            float metalHit = texture2DLod(s_PrevDataBuffer, uv, 0.0).a;
+            return vec4(texture2DLod(s_PrevScreenBuffer, uv, 0.0).rgb, edge * jauh * mix(1.0, SSR_M_REKURSIF, metalHit));
         }
         t *= SSR_M_RASIO;
     }
@@ -889,7 +892,8 @@ void main() {
 #if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
     if (DataPass.x > 0.5) {
         float dpGlow = (v_ditheringAndMaskTinting.y > 0.5) ? 0.0 : oreGlowCode(oreTex.w);
-        gl_FragColor = vec4(oreTex.rgb * dpGlow, dpGlow);
+        float dpMetal = ((int(oreTex.w * 255.0 + 0.5) == 250) || (sheetOn && sheetData.g > 0.02)) ? 1.0 : 0.0;
+        gl_FragColor = vec4(oreTex.rgb * dpGlow, dpMetal);
         return;
     }
 #endif
@@ -1192,7 +1196,7 @@ void main() {
             }
             float NdotVs = clamp(dot(NmS, V), 0.001, 1.0);
             vec3 frS = fresnel(vec3_splat(0.3), NdotVs) * metalAmt;
-            vec4 ssrM = ssrMetal(wp, reflect(-V, NmS), N, gl_FragCoord.xy);
+            vec4 ssrM = ssrMetal(wp, normalize(mix(reflect(-V, N), reflect(-V, NmS), SSR_M_NORMALMAP)), N, gl_FragCoord.xy);
             _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(mix(frS.x * 1.3, 1.0, SSR_M_CERMIN) * saturate(metalAmt)) * ssrAktif);
         }
     }
@@ -1501,7 +1505,7 @@ void main() {
             }
             float NdotVs = clamp(dot(NmS, V), 0.001, 1.0);
             vec3 frS = fresnel(vec3_splat(0.3), NdotVs) * metalAmt;
-            vec4 ssrM = ssrMetal(wp, reflect(-V, NmS), N, gl_FragCoord.xy);
+            vec4 ssrM = ssrMetal(wp, normalize(mix(reflect(-V, N), reflect(-V, NmS), SSR_M_NORMALMAP)), N, gl_FragCoord.xy);
             _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(mix(frS.x * 1.3, 1.0, SSR_M_CERMIN) * saturate(metalAmt)) * ssrAktif);
         }
     }
