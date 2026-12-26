@@ -57,6 +57,14 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SSR_METAL 1
+#define OBOR_BAYANG 1
+#define OBOR_LANGKAH 8
+#define OBOR_TEBAL 0.08
+#define OBOR_JAUH 2.5
+#define OBOR_KUAT 0.55
+#define OBOR_L0 0.4
+#define OBOR_L1 0.8
+#define OBOR_DBG 0
 #define SSR_K_LANGKAH 20
 #define SSR_K_RASIO 1.2
 #define SSR_K_TEBAL 0.22
@@ -110,7 +118,7 @@ SAMPLER2D_AUTOREG(s_LightMapTexture);
 SAMPLER2D_AUTOREG(s_ScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_SceneDepthBuffer, 0);
 #endif
-#if (SSR_METAL || BLOOM_DATA) && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+#if (SSR_METAL || BLOOM_DATA || OBOR_BAYANG) && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
 SAMPLER2D_AUTOREG(s_PrevScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_PrevSceneDepthBuffer, 0);
 uniform mat4 PrevViewProj;
@@ -520,6 +528,58 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
     return vec4_splat(0.0);
 }
 
+#endif
+
+#if OBOR_BAYANG && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+vec3 oborArah(vec3 wp, vec3 N, float bl) {
+    vec3 dpx = dFdx(wp);
+    vec3 dpy = dFdy(wp);
+    float dlx = dFdx(bl);
+    float dly = dFdy(bl);
+    vec3 r1 = cross(dpy, N);
+    vec3 r2 = cross(N, dpx);
+    float det = dot(dpx, r1);
+    if (abs(det) < 0.000000000001) {
+        return vec3_splat(0.0);
+    }
+    vec3 g = (dlx * r1 + dly * r2) / det;
+    float gl = length(g);
+    float conf = smoothstep(0.012, 0.05, gl);
+    return normalize(g / max(gl, 0.000001) + N * 0.7) * conf;
+}
+
+float oborBayang(vec3 wp, vec3 N, vec3 L, vec2 fragXY) {
+    float conf = length(L);
+    if (conf < 0.01) {
+        return 0.0;
+    }
+    L /= conf;
+    vec3 camDelta = CameraPosition.xyz - LastCameraPosition.xyz;
+    vec3 o = wp + N * 0.04 + camDelta;
+    float jit = fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
+    float t = 0.12 * (0.8 + 0.4 * jit);
+    for (int i = 0; i < OBOR_LANGKAH; i++) {
+        vec4 c = mul(PrevViewProj, vec4(o + L * t, 1.0));
+        if (c.w <= 0.0) {
+            break;
+        }
+        vec2 uv = c.xy / c.w * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+            break;
+        }
+        highp float dRay = c.z / c.w;
+#if BGFX_SHADER_LANGUAGE_GLSL
+        dRay = dRay * 0.5 + 0.5;
+#endif
+        highp float dScn = texture2DLod(s_PrevSceneDepthBuffer, uv, 0.0).r;
+        highp float r = (1.0 - dScn) / max(1.0 - dRay, 0.000001);
+        if (r > 1.012 && r < 1.0 + OBOR_TEBAL) {
+            return conf * (1.0 - smoothstep(OBOR_JAUH * 0.5, OBOR_JAUH, t));
+        }
+        t *= 1.5;
+    }
+    return 0.0;
+}
 #endif
 
 vec3 sunGlowDir() {
@@ -1898,6 +1958,21 @@ void main() {
         if ((0) == 4) nbDbg = fclr.rgb;
         if ((0) == 5) nbDbg = vec3(nbLamaSoft, nbNW, nbConf);
         _finalColor.rgb = nbDbg;
+    }
+#endif
+
+#if OBOR_BAYANG && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+    {
+        vec3 oborL = oborArah(wp, N, uv1.x);
+        float oborI = smoothstep(OBOR_L0, OBOR_L1, uv1.x) * malamd * (1.0 - isudw);
+        if (oborI > 0.01 && oreGlowCode(oreTex.w) <= 0.0) {
+            float ob = oborBayang(wp, N, oborL, gl_FragCoord.xy);
+    #if OBOR_DBG == 1
+            _finalColor.rgb = vec3(ob, length(oborL), oborI);
+    #else
+            _finalColor.rgb *= 1.0 - OBOR_KUAT * ob * oborI;
+    #endif
+        }
     }
 #endif
 
