@@ -60,6 +60,11 @@ uniform vec4 GameTimeOfDay;
 #define DAUN_KUAT 1.1
 #define DAUN_TAJAM 2.5
 #define KACA_HALUS 1
+#define GENANGAN 1
+#define GENANGAN_AMBANG 0.55
+#define GENANGAN_KUAT 0.8
+#define GLOSI 1
+#define GLOSI_KUAT 0.45
 #define SSR_METAL 1
 #define SSR_K_LANGKAH 20
 #define SSR_K_RASIO 1.2
@@ -579,6 +584,28 @@ float glowTeduh(vec3 wp, vec3 Ng, vec2 uv1, vec4 vsh, vec3 vsun) {
     }
 #endif
     return saturate(sh) * (1.0 - uv1.x);
+}
+
+float gnHash(vec2 q) {
+    return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float gnNoise(vec2 x, float per) {
+    vec2 i = floor(x);
+    vec2 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    vec2 i0 = i - per * floor(i / per);
+    vec2 i1 = (i + 1.0) - per * floor((i + 1.0) / per);
+    float a = gnHash(i0);
+    float b = gnHash(vec2(i1.x, i0.y));
+    float c = gnHash(vec2(i0.x, i1.y));
+    float d = gnHash(i1);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float gnGenangan(vec2 pxz) {
+    float n = gnNoise(pxz / 4.0, 4.0) * 0.65 + gnNoise(pxz / 2.0, 8.0) * 0.35;
+    return smoothstep(GENANGAN_AMBANG, GENANGAN_AMBANG + 0.12, n);
 }
 
 vec3 sunGlowDir() {
@@ -1271,6 +1298,30 @@ void main() {
             vec3 frS = fresnel(vec3_splat(0.3), NdotVs) * metalAmt;
             vec4 ssrM = ssrMetal(wp, normalize(mix(reflect(-V, N), reflect(-V, NmS), SSR_M_NORMALMAP)), N, gl_FragCoord.xy);
             _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(mix(frS.x * 1.3, 1.0, SSR_M_CERMIN) * saturate(metalAmt)) * ssrAktif);
+        }
+    }
+#endif
+
+#if (GENANGAN || GLOSI) && !defined(SEASONS)
+    {
+        float gnNv = saturate(dot(N, V));
+        float gnFr = 0.12 + 0.88 * pow(1.0 - gnNv, 3.0);
+        float gnW = 0.0;
+#if GENANGAN
+        gnW = hujand * smoothstep(0.7, 0.95, uv1.y) * smoothstep(0.7, 0.95, N.y) * gnGenangan(p.xz) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (metalic ? 0.0 : 1.0);
+#endif
+        float glW = 0.0;
+#if GLOSI
+        bool glOn = (int(oreTex.w * 255.0 + 0.5) == 251) && (v_ditheringAndMaskTinting.y < 0.5);
+        glW = glOn ? max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) : 0.0;
+#endif
+        float gnTot = max(gnW * GENANGAN_KUAT, glW * GLOSI_KUAT);
+        if (gnTot > 0.01) {
+            _finalColor.rgb *= 1.0 - 0.3 * gnW;
+            vec4 gnS = ssrMetal(wp, reflect(-V, N), N, gl_FragCoord.xy);
+            float gnK = saturate(gnTot * gnFr);
+            _finalColor.rgb = mix(_finalColor.rgb, gnS.rgb, gnK * gnS.a);
+            _finalColor.rgb = mix(_finalColor.rgb, FogColor.rgb, gnK * (1.0 - gnS.a) * smoothstep(0.6, 0.9, uv1.y));
         }
     }
 #endif
