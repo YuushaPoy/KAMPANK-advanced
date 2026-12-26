@@ -57,14 +57,6 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SSR_METAL 1
-#define OBOR_BAYANG 1
-#define OBOR_LANGKAH 8
-#define OBOR_TEBAL 0.08
-#define OBOR_JAUH 2.5
-#define OBOR_KUAT 0.55
-#define OBOR_L0 0.4
-#define OBOR_L1 0.8
-#define OBOR_DBG 0
 #define SSR_K_LANGKAH 20
 #define SSR_K_RASIO 1.2
 #define SSR_K_TEBAL 0.22
@@ -120,7 +112,7 @@ SAMPLER2D_AUTOREG(s_LightMapTexture);
 SAMPLER2D_AUTOREG(s_ScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_SceneDepthBuffer, 0);
 #endif
-#if (SSR_METAL || BLOOM_DATA || OBOR_BAYANG) && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+#if (SSR_METAL || BLOOM_DATA) && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
 SAMPLER2D_AUTOREG(s_PrevScreenBuffer);
 SAMPLER2D_HIGHP_AUTOREG(s_PrevSceneDepthBuffer, 0);
 uniform mat4 PrevViewProj;
@@ -570,57 +562,20 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
 
 #endif
 
-#if OBOR_BAYANG && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-vec3 oborArah(vec3 wp, vec3 N, float bl) {
-    vec3 dpx = dFdx(wp);
-    vec3 dpy = dFdy(wp);
-    float dlx = dFdx(bl);
-    float dly = dFdy(bl);
-    vec3 r1 = cross(dpy, N);
-    vec3 r2 = cross(N, dpx);
-    float det = dot(dpx, r1);
-    if (abs(det) < 0.000000000001) {
-        return vec3_splat(0.0);
+float glowTeduh(vec3 wp, vec3 Ng, vec2 uv1, vec4 vsh, vec3 vsun) {
+    float sh = 0.0;
+#if SM_AKTIF
+    vec3 smN = Ng;
+    if (dot(smN, wp) > 0.0) {
+        smN = -smN;
     }
-    vec3 g = (dlx * r1 + dly * r2) / det;
-    float gl = length(g);
-    float conf = smoothstep(0.012, 0.05, gl);
-    return normalize(g / max(gl, 0.000001) + N * 0.7) * conf;
-}
-
-float oborBayang(vec3 wp, vec3 N, vec3 L, vec2 fragXY) {
-    float conf = length(L);
-    if (conf < 0.01) {
-        return 0.0;
+    float smSky = saturate(uv1.y * 1.2);
+    if (smSky > 0.0 && vsh.w > 0.0 && dot(wp, wp) < SM_JARAK * SM_JARAK) {
+        sh = smGelap(smLit(vsh, smN, normalize(vsun))) * smSky * (1.0 - saturate((sqrt(dot(wp, wp)) - SM_JARAK * 0.6) / (SM_JARAK * 0.4)));
     }
-    L /= conf;
-    vec3 camDelta = CameraPosition.xyz - LastCameraPosition.xyz;
-    vec3 o = wp + N * 0.04 + camDelta;
-    float jit = fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
-    float t = 0.12 * (0.8 + 0.4 * jit);
-    for (int i = 0; i < OBOR_LANGKAH; i++) {
-        vec4 c = mul(PrevViewProj, vec4(o + L * t, 1.0));
-        if (c.w <= 0.0) {
-            break;
-        }
-        vec2 uv = c.xy / c.w * 0.5 + 0.5;
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-            break;
-        }
-        highp float dRay = c.z / c.w;
-#if BGFX_SHADER_LANGUAGE_GLSL
-        dRay = dRay * 0.5 + 0.5;
 #endif
-        highp float dScn = texture2DLod(s_PrevSceneDepthBuffer, uv, 0.0).r;
-        highp float r = (1.0 - dScn) / max(1.0 - dRay, 0.000001);
-        if (r > 1.012 && r < 1.0 + OBOR_TEBAL) {
-            return conf * (1.0 - smoothstep(OBOR_JAUH * 0.5, OBOR_JAUH, t));
-        }
-        t *= 1.5;
-    }
-    return 0.0;
+    return saturate(sh) * (1.0 - uv1.x);
 }
-#endif
 
 vec3 sunGlowDir() {
     float a = 6.283185 * (floor(fract(GameTimeOfDay.x) * 720.0 + 0.001) / 720.0);
@@ -630,11 +585,11 @@ vec3 sunGlowDir() {
     return vec3(c * l.x + sn * l.z, l.y, -sn * l.x + c * l.z);
 }
 
-float glowFactor(float lenK, float skyL, float wkS, float malamS) {
+float glowFactor(float lenK, float skyL, float wkS, float malamS, float teduhS) {
     float fade = 1.0 - smoothstep(0.6, 1.0, lenK / FogAndDistanceControl.z);
     float naungan = 1.0 - smoothstep((0.55), (0.90), skyL);
     float malamTerbuka = (1.0 - smoothstep(0.1, 0.4, wkS)) * (1.0);
-    naungan = max(naungan, malamTerbuka);
+    naungan = max(max(naungan, malamTerbuka), teduhS);
     float terang = mix((0.35), 1.0, malamS) * naungan;
     float pulse = 1.0 + (0.08) * sin(ViewPositionAndTime.w * 1.5);
     return terang * fade * pulse;
@@ -1001,6 +956,9 @@ void main() {
 #if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
     if (DataPass.x > 0.5) {
         float dpGlow = (v_ditheringAndMaskTinting.y > 0.5) ? 0.0 : oreGlowCode(oreTex.w);
+        float dpWk = clamp((texture2D(s_LightMapTexture, vec2(0.0, 1.0)).r - 0.5) * 2.0, 0.0, 1.0);
+        float dpLit = smoothstep(0.1, 0.4, dpWk) * smoothstep(0.55, 0.9, uv1.y) * (1.0 - glowTeduh(wp, Ng, uv1, v_shadow, v_sun));
+        dpGlow *= 1.0 - dpLit;
         float dpMetal = ((int(oreTex.w * 255.0 + 0.5) == 250) || (sheetOn && sheetData.g > 0.02)) ? 1.0 : 0.0;
         gl_FragColor = vec4(oreTex.rgb * dpGlow, dpMetal);
         return;
@@ -1012,6 +970,7 @@ void main() {
     wk = clamp((wk - 0.5) * 2.0, 0.0, 1.0);
     float siangd = wk * uv1.y;
     float malamd = 1.0 - wk * uv1.y;
+    float glowShN = 0.0;
     float sored = 0.5 - abs(0.5 - wk) * uv1.y;
     vec2 rf = vec2(0.5 + 20.0 / FogAndDistanceControl.z, 1.0);
     vec2 rt = clamp((FogAndDistanceControl.xy - rf) / (vec2(0.23, 0.7) - rf), 0.0, 1.0);
@@ -1188,6 +1147,7 @@ void main() {
     shadow *= (1.0-malamd)*(1.0-malamd)*(1.0-malamd)*(1.0-malamd)*(1.0-malamd);
 #endif
     shadow = mix(0.0, 0.65, shadow);
+    glowShN = saturate(shadow / 0.65);
     _finalColor.rgb = mix(_finalColor.rgb, vec3(0.0, 0.0, 0.12), shadow);
 
     float awKena = 0.0;
@@ -1446,7 +1406,7 @@ void main() {
             oreGlow = 0.0;
         }
         if (oreGlow > 0.0) {
-            float gf = glowFactor(lenKs, uv1.y, wk, malamd);
+            float gf = glowFactor(lenKs, uv1.y, wk, malamd, glowShN);
             gf = mix(gf, glowNether(gf, lenKs, FogAndDistanceControl.z), nbNW);
             _finalColor.rgb = mix(_finalColor.rgb, oreTex.rgb * (0.25), saturate(oreGlow * gf * (1.0)));
             _finalColor.rgb += glowBloom(oreTex.rgb * oreGlow * (0.85) * gf);
@@ -1527,6 +1487,7 @@ void main() {
     shadow *= (1.0 - malamd) * (1.0 - malamd) * (1.0 - malamd) * (1.0 - malamd) * (1.0 - malamd);
 #endif
     shadow = mix(0.0, SM_KUAT, shadow);
+    glowShN = saturate(shadow / max(SM_KUAT, 0.01));
     float endK = (fctl.x < 0.01) ? (0.55) : 1.0;
 
     float awKena = 0.0;
@@ -1650,7 +1611,7 @@ void main() {
     {
         float oreGlow = oreGlowCode(oreTex.w);
         if (oreGlow > 0.0) {
-            float gf = glowFactor(lenKs, uv1.y, wk, malamd);
+            float gf = glowFactor(lenKs, uv1.y, wk, malamd, glowShN);
             gf = mix(gf, glowNether(gf, lenKs, FogAndDistanceControl.z), nbNW);
             _finalColor.rgb = mix(_finalColor.rgb, oreTex.rgb * (0.25), saturate(oreGlow * gf * (1.0)));
             _finalColor.rgb += glowBloom(oreTex.rgb * oreGlow * (0.85) * gf);
@@ -1922,7 +1883,7 @@ void main() {
             oreGlow = 0.0;
         }
         if (oreGlow > 0.0) {
-            float gf = glowFactor(lenKs, uv1.y, wk, malamd);
+            float gf = glowFactor(lenKs, uv1.y, wk, malamd, glowShN);
             gf = mix(gf, glowNether(gf, lenKs, FogAndDistanceControl.z), nbNW);
             _finalColor.rgb = mix(_finalColor.rgb, oreTex.rgb * (0.25), saturate(oreGlow * gf * (1.0)));
             _finalColor.rgb += glowBloom(oreTex.rgb * oreGlow * (0.85) * gf);
@@ -1998,21 +1959,6 @@ void main() {
         if ((0) == 4) nbDbg = fclr.rgb;
         if ((0) == 5) nbDbg = vec3(nbLamaSoft, nbNW, nbConf);
         _finalColor.rgb = nbDbg;
-    }
-#endif
-
-#if OBOR_BAYANG && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-    {
-        vec3 oborL = oborArah(wp, N, uv1.x);
-        float oborI = smoothstep(OBOR_L0, OBOR_L1, uv1.x) * malamd * (1.0 - isudw);
-        if (oborI > 0.01 && oreGlowCode(oreTex.w) <= 0.0) {
-            float ob = oborBayang(wp, N, oborL, gl_FragCoord.xy);
-    #if OBOR_DBG == 1
-            _finalColor.rgb = vec3(ob, length(oborL), oborI);
-    #else
-            _finalColor.rgb *= 1.0 - OBOR_KUAT * ob * oborI;
-    #endif
-        }
     }
 #endif
 
