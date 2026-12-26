@@ -57,6 +57,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SSR_METAL 1
+#define SSR_M_DBG 1
 #define SSR_M_LANGKAH 16
 #define SSR_M_TEBAL 0.12
 #define WATER_SPEC_KASAR 0.2
@@ -1111,6 +1112,16 @@ void main() {
         {
             vec4 ssrM = ssrMetal(wp, Rm, N, gl_FragCoord.xy);
             _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(fr.x * 1.3));
+#if SSR_M_DBG == 1
+            {
+                vec2 dsz = vec2(textureSize(s_PrevSceneDepthBuffer, 0));
+                float dsc = texture2DLod(s_PrevSceneDepthBuffer, gl_FragCoord.xy / max(dsz, vec2_splat(1.0)), 0.0).r;
+                float okSz = step(2.0, float(textureSize(s_PrevScreenBuffer, 0).x));
+                _finalColor.rgb = vec3(okSz, step(dsc, 0.9999) * step(2.0, dsz.x), step(0.001, ssrM.a));
+            }
+#elif SSR_M_DBG == 2
+            _finalColor.rgb = vec3(step(0.001, abs(PrevViewProj[0][0] - 1.0)), step(0.001, abs(CameraPosition.x) + abs(CameraPosition.z)), step(0.0001, abs(CameraPosition.x - LastCameraPosition.x) + abs(CameraPosition.z - LastCameraPosition.z)));
+#endif
         }
 #endif
         _finalColor.rgb = mix(sebelumMetal, _finalColor.rgb, metalAktif);
@@ -1411,6 +1422,16 @@ void main() {
         {
             vec4 ssrM = ssrMetal(wp, Rm, N, gl_FragCoord.xy);
             _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(fr.x * 1.3));
+#if SSR_M_DBG == 1
+            {
+                vec2 dsz = vec2(textureSize(s_PrevSceneDepthBuffer, 0));
+                float dsc = texture2DLod(s_PrevSceneDepthBuffer, gl_FragCoord.xy / max(dsz, vec2_splat(1.0)), 0.0).r;
+                float okSz = step(2.0, float(textureSize(s_PrevScreenBuffer, 0).x));
+                _finalColor.rgb = vec3(okSz, step(dsc, 0.9999) * step(2.0, dsz.x), step(0.001, ssrM.a));
+            }
+#elif SSR_M_DBG == 2
+            _finalColor.rgb = vec3(step(0.001, abs(PrevViewProj[0][0] - 1.0)), step(0.001, abs(CameraPosition.x) + abs(CameraPosition.z)), step(0.0001, abs(CameraPosition.x - LastCameraPosition.x) + abs(CameraPosition.z - LastCameraPosition.z)));
+#endif
         }
 #endif
         _finalColor.rgb = mix(sebelumMetal, _finalColor.rgb, metalAktif);
