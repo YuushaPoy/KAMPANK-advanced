@@ -57,7 +57,6 @@ uniform vec4 GameTimeOfDay;
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
 #define SSR_METAL 1
-#define SSR_M_DBG 0
 #define SSR_M_LANGKAH 16
 #define SSR_M_TEBAL 0.12
 #define WATER_SPEC_KASAR 0.2
@@ -445,33 +444,6 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
     return vec4_splat(0.0);
 }
 
-vec3 ssrMetalDbg(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
-    vec3 camDelta = CameraPosition.xyz - LastCameraPosition.xyz;
-    float t = 0.35;
-    vec3 o = wp + N * 0.03 + camDelta;
-    float onN = 0.0;
-    float maxR = 0.0;
-    float hitAny = 0.0;
-    for (int i = 0; i < SSR_M_LANGKAH; i++) {
-        vec3 p = o + R * t;
-        vec4 c = mul(PrevViewProj, vec4(p, 1.0));
-        if (c.w > 0.0) {
-            vec2 uv = c.xy / c.w * 0.5 + 0.5;
-            if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
-                onN += 1.0;
-                highp float dRay = c.z / c.w * 0.5 + 0.5;
-                highp float dScn = texture2DLod(s_PrevSceneDepthBuffer, uv, 0.0).r;
-                highp float r = (1.0 - dScn) / max(1.0 - dRay, 0.000001);
-                maxR = max(maxR, r);
-                if (r > 1.0 && r < 1.0 + SSR_M_TEBAL) {
-                    hitAny = 1.0;
-                }
-            }
-        }
-        t *= 1.2;
-    }
-    return vec3(onN / float(SSR_M_LANGKAH), saturate(maxR * 0.5), hitAny);
-}
 #endif
 
 vec3 sunGlowDir() {
@@ -1136,34 +1108,23 @@ void main() {
 #if (1)
         _finalColor.rgb += specCol * ggxSunSpec(NmG, V, specS, 0.18, vec3_splat(0.3) * metalAmt) * specGate * pow(1.0 - saturate(shadow / 0.65), 2.0) * (1.0 - awKena);
 #endif
-#if SSR_METAL && !defined(SEASONS)
-        {
-            vec4 ssrM = ssrMetal(wp, Rm, N, gl_FragCoord.xy);
-            _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(fr.x * 1.3));
-#if SSR_M_DBG
-            {
-                vec2 dsz = vec2(textureSize(s_PrevSceneDepthBuffer, 0));
-                vec2 fuv = gl_FragCoord.xy / max(dsz, vec2_splat(1.0));
-                float dsc = texture2DLod(s_PrevSceneDepthBuffer, fuv, 0.0).r;
-                float okSz = step(2.0, float(textureSize(s_PrevScreenBuffer, 0).x));
-                vec3 dbg1 = vec3(okSz, step(dsc, 0.9999) * step(2.0, dsz.x), step(0.001, ssrM.a));
-                vec4 sc0 = mul(PrevViewProj, vec4(wp + CameraPosition.xyz - LastCameraPosition.xyz, 1.0));
-                vec2 suv = sc0.xy / sc0.w * 0.5 + 0.5;
-                float okUv = step(max(abs(suv.x - fuv.x), abs(suv.y - fuv.y)), 0.03);
-                float ndc0 = sc0.z / sc0.w;
-                float scn0 = texture2DLod(s_PrevSceneDepthBuffer, suv, 0.0).r;
-                float rA = (1.0 - scn0) / max(1.0 - (ndc0 * 0.5 + 0.5), 0.000001);
-                float rB = (1.0 - scn0) / max(1.0 - ndc0, 0.000001);
-                vec3 dbgL = vec3(okUv, step(abs(rA - 1.0), 0.1), step(abs(rB - 1.0), 0.1));
-                vec3 dbgM = ssrMetalDbg(wp, Rm, N, gl_FragCoord.xy);
-                float reg = fuv.x * 3.0;
-                _finalColor.rgb = reg < 1.0 ? dbgL : (reg < 2.0 ? dbgM : dbg1);
-            }
-#endif
-        }
-#endif
         _finalColor.rgb = mix(sebelumMetal, _finalColor.rgb, metalAktif);
     }
+#if SSR_METAL && !defined(SEASONS)
+    {
+        float ssrAktif = smoothstep(0.05, 0.3, wk) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
+        if (metalic && ssrAktif > 0.001) {
+            vec3 NmS = N;
+            if (sheetOn) {
+                NmS = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (0.25)));
+            }
+            float NdotVs = clamp(dot(NmS, V), 0.001, 1.0);
+            vec3 frS = fresnel(vec3_splat(0.3), NdotVs) * metalAmt;
+            vec4 ssrM = ssrMetal(wp, reflect(-V, NmS), N, gl_FragCoord.xy);
+            _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(frS.x * 1.3) * ssrAktif);
+        }
+    }
+#endif
 
 #if (0) == 1
     if (metalic) {
@@ -1456,34 +1417,23 @@ void main() {
 #if (1)
         _finalColor.rgb += specCol * ggxSunSpec(NmG, V, specS, 0.18, vec3_splat(0.3) * metalAmt) * specGate * pow(1.0 - saturate(shadow / 0.65), 2.0) * (1.0 - awKena);
 #endif
-#if SSR_METAL && !defined(SEASONS)
-        {
-            vec4 ssrM = ssrMetal(wp, Rm, N, gl_FragCoord.xy);
-            _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(fr.x * 1.3));
-#if SSR_M_DBG
-            {
-                vec2 dsz = vec2(textureSize(s_PrevSceneDepthBuffer, 0));
-                vec2 fuv = gl_FragCoord.xy / max(dsz, vec2_splat(1.0));
-                float dsc = texture2DLod(s_PrevSceneDepthBuffer, fuv, 0.0).r;
-                float okSz = step(2.0, float(textureSize(s_PrevScreenBuffer, 0).x));
-                vec3 dbg1 = vec3(okSz, step(dsc, 0.9999) * step(2.0, dsz.x), step(0.001, ssrM.a));
-                vec4 sc0 = mul(PrevViewProj, vec4(wp + CameraPosition.xyz - LastCameraPosition.xyz, 1.0));
-                vec2 suv = sc0.xy / sc0.w * 0.5 + 0.5;
-                float okUv = step(max(abs(suv.x - fuv.x), abs(suv.y - fuv.y)), 0.03);
-                float ndc0 = sc0.z / sc0.w;
-                float scn0 = texture2DLod(s_PrevSceneDepthBuffer, suv, 0.0).r;
-                float rA = (1.0 - scn0) / max(1.0 - (ndc0 * 0.5 + 0.5), 0.000001);
-                float rB = (1.0 - scn0) / max(1.0 - ndc0, 0.000001);
-                vec3 dbgL = vec3(okUv, step(abs(rA - 1.0), 0.1), step(abs(rB - 1.0), 0.1));
-                vec3 dbgM = ssrMetalDbg(wp, Rm, N, gl_FragCoord.xy);
-                float reg = fuv.x * 3.0;
-                _finalColor.rgb = reg < 1.0 ? dbgL : (reg < 2.0 ? dbgM : dbg1);
-            }
-#endif
-        }
-#endif
         _finalColor.rgb = mix(sebelumMetal, _finalColor.rgb, metalAktif);
     }
+#if SSR_METAL && !defined(SEASONS)
+    {
+        float ssrAktif = smoothstep(0.05, 0.3, wk) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
+        if (metalic && ssrAktif > 0.001) {
+            vec3 NmS = N;
+            if (sheetOn) {
+                NmS = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (0.25)));
+            }
+            float NdotVs = clamp(dot(NmS, V), 0.001, 1.0);
+            vec3 frS = fresnel(vec3_splat(0.3), NdotVs) * metalAmt;
+            vec4 ssrM = ssrMetal(wp, reflect(-V, NmS), N, gl_FragCoord.xy);
+            _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(frS.x * 1.3) * ssrAktif);
+        }
+    }
+#endif
 
     if (akhir) {
         vec3 ec = _finalColor.rgb * (4.0) * endK;
