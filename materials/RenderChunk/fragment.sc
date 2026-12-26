@@ -65,6 +65,10 @@ uniform vec4 GameTimeOfDay;
 #define GENANGAN_KUAT 0.8
 #define GLOSI 1
 #define GLOSI_KUAT 0.45
+#define PANAS 1
+#define PANAS_GAIN 5.0
+#define PANAS_KUAT 0.85
+#define PANAS_AMP 0.006
 #define SSR_METAL 1
 #define SSR_K_LANGKAH 20
 #define SSR_K_RASIO 1.2
@@ -462,7 +466,7 @@ float oreGlowCode(float a) {
 
 //bloom
 #if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-vec3 bloomPrev(vec3 wp, vec2 fragXY) {
+vec2 bloomUv(vec3 wp, vec2 fragXY) {
     vec2 sz = max(vec2(textureSize(s_PrevSceneDepthBuffer, 0)), vec2_splat(1.0));
     vec2 uv = fragXY / sz;
     vec4 pc = mul(PrevViewProj, vec4(wp + (CameraPosition.xyz - LastCameraPosition.xyz), 1.0));
@@ -472,6 +476,10 @@ vec3 bloomPrev(vec3 wp, vec2 fragXY) {
             uv = puv;
         }
     }
+    return uv;
+}
+
+vec3 bloomPrev(vec2 uv, vec2 fragXY) {
     float ang0 = 6.2831853 * fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
     vec3 sum = vec3_splat(0.0);
     float wsum = 0.0;
@@ -2040,7 +2048,20 @@ void main() {
 #endif
 
 #if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
-    _finalColor.rgb += bloomPrev(wp, gl_FragCoord.xy) * (BLOOM_KUAT * (1.0 - 0.5 * wk));
+    vec2 blUv = bloomUv(wp, gl_FragCoord.xy);
+    vec3 blm = bloomPrev(blUv, gl_FragCoord.xy);
+#if PANAS
+    {
+        float pnS = saturate((blm.r - blm.g - blm.b * 0.5) * PANAS_GAIN) * (1.0 - isudw) * (1.0 - hujand);
+        if (pnS > 0.02) {
+            float pnT = ViewPositionAndTime.w;
+            vec2 pnO = vec2(sin(wp.y * 7.0 + wp.x * 2.3 + pnT * 3.1), cos(wp.y * 5.0 + wp.z * 2.9 - pnT * 2.4)) * (PANAS_AMP * pnS);
+            vec3 pnC = texture2DLod(s_PrevScreenBuffer, clamp(blUv + pnO, vec2(0.003, 0.003), vec2(0.997, 0.997)), 0.0).rgb;
+            _finalColor.rgb = mix(_finalColor.rgb, pnC, saturate(pnS * PANAS_KUAT));
+        }
+    }
+#endif
+    _finalColor.rgb += blm * (BLOOM_KUAT * (1.0 - 0.5 * wk));
 #endif
 
 #if defined(OPAQUE)
