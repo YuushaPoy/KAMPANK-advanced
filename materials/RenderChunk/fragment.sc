@@ -85,7 +85,6 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_KONT 0.25
 #define SSR_M_CERMIN 0.0
 #define SHEET_DBG 0
-#define SHEET_LOD_MAX 3.0
 #define NM_JARAK 32.0
 #define SSR_M_JARAK_PIX0 20.0
 #define SSR_M_JARAK_PIX1 36.0
@@ -886,11 +885,8 @@ void main() {
     }
     vec2 sheetExt = vec2((32.0), (32.0)) / sheetAtlas;
     vec3 sheetL3 = sheetLocal(p.xyz, sheetNg, v_texcoord0, sheetExt);
-    sheetLoc = clamp(sheetL3.xy, vec2(0.03125, 0.03125), vec2(0.96875, 0.96875));
-    vec2 sheetG1 = dFdx(v_texcoord0 * sheetAtlas);
-    vec2 sheetG2 = dFdy(v_texcoord0 * sheetAtlas);
-    float sheetLod = clamp(0.5 * log2(max(max(dot(sheetG1, sheetG1), dot(sheetG2, sheetG2)), 0.000001)) - 1.0, 0.0, SHEET_LOD_MAX);
-    vec4 sheetRaw = texelFetch(s_MatTexture, ivec2(clamp(floor(v_texcoord0 * sheetAtlas), vec2(0.0, 0.0), sheetAtlas - 1.0)), 0);
+    sheetLoc = clamp(sheetL3.xy, vec2(0.001, 0.001), vec2(0.999, 0.999));
+    vec4 sheetRaw = texture2DLod(s_MatTexture, v_texcoord0, 0.0);
     if (int(sheetRaw.w * 255.0 + 0.5) == (249)) {
         sheetOn = true;
         vec2 sheetOrg = v_texcoord0 - sheetLoc * sheetExt;
@@ -908,14 +904,7 @@ void main() {
     }
 #endif
 
-#if (1) && (defined(OPAQUE) || defined(ALPHA_TEST))
     vec4 diffuse = texture2D(s_MatTexture, uvS);
-    if (sheetOn) {
-        diffuse = texture2DLod(s_MatTexture, uvS, sheetLod);
-    }
-#else
-    vec4 diffuse = texture2D(s_MatTexture, uvS);
-#endif
 #if SHEET_DBG && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
     if (sheetOn) {
         diffuse.rgb = mix(diffuse.rgb, (sheetL3.z > 0.5) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), 0.5);
