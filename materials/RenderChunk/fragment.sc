@@ -877,7 +877,7 @@ void main() {
     vec3 sheetEmi = vec3(0.0, 0.0, 0.0);
     vec4 sheetNrm = vec4(0.5, 0.5, 1.0, 1.0);
     vec3 nmRaw = vec3(0.0, 0.0, 1.0);
-#if (1) && (!defined(SEASONS) || defined(ALPHA_TEST)) && (defined(OPAQUE) || defined(ALPHA_TEST))
+#if (1) && (defined(OPAQUE) || defined(ALPHA_TEST))
     vec3 sheetNg = normalize(cross(dFdx(p.xyz), dFdy(p.xyz)));
     vec2 sheetAtlas = vec2(textureSize(s_MatTexture, 0));
     if ((vec2(0.0, 0.0)).x > 0.5) {
