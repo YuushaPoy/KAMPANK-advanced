@@ -886,14 +886,7 @@ void main() {
     }
     vec2 sheetExt = vec2((32.0), (32.0)) / sheetAtlas;
     vec3 sheetL3 = sheetLocal(p.xyz, sheetNg, v_texcoord0, sheetExt);
-    vec2 sheetLocRaw = sheetL3.xy;
-    vec2 sheetUvG = v_texcoord0 / sheetExt;
-    vec2 sheetOrgG = floor(sheetUvG);
-    vec2 sheetDsel = (sheetUvG - sheetLocRaw) - sheetOrgG;
-    sheetDsel = abs(sheetDsel - floor(sheetDsel + 0.5));
-    vec2 sheetUseG = vec2(step(sheetDsel.x, 0.03), step(sheetDsel.y, 0.03));
-    sheetLocRaw = mix(sheetLocRaw, sheetUvG - sheetOrgG, sheetUseG);
-    sheetLoc = clamp(sheetLocRaw, vec2(0.03125, 0.03125), vec2(0.96875, 0.96875));
+    sheetLoc = clamp(sheetL3.xy, vec2(0.03125, 0.03125), vec2(0.96875, 0.96875));
     vec2 sheetG1 = dFdx(v_texcoord0 * sheetAtlas);
     vec2 sheetG2 = dFdy(v_texcoord0 * sheetAtlas);
     float sheetLod = clamp(0.5 * log2(max(max(dot(sheetG1, sheetG1), dot(sheetG2, sheetG2)), 0.000001)) - 1.0, 0.0, SHEET_LOD_MAX);
