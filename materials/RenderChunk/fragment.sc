@@ -56,9 +56,6 @@ uniform vec4 GameTimeOfDay;
 #define SSR_DASAR 0.45
 #define SSR_KUAT 1.4
 #define SSR_OMBAK 0.3
-#define DAUN_TEMBUS 1
-#define DAUN_KUAT 1.1
-#define DAUN_TAJAM 2.5
 #define KACA_HALUS 1
 #define GENANGAN 1
 #define GENANGAN_AMBANG 0.55
@@ -1168,6 +1165,7 @@ void main() {
 
     float shadowRaw = smoothstep(1.0, 0.95, uv1.y);
     float shadow = shadowRaw;
+    vec3 smKol = vec3(0.0, 0.0, 0.12);
 #if SM_AKTIF
     vec3 smN = Ng;
     if (dot(smN, wp) > 0.0) {
@@ -1176,7 +1174,10 @@ void main() {
     float smSky = saturate(uv1.y * 1.2);
     shadow = 0.0;
     if (smSky > 0.0 && v_shadow.w > 0.0 && dot(wp, wp) < SM_JARAK * SM_JARAK) {
-        shadow = smGelap(smLit(v_shadow, smN, normalize(v_sun))) * smSky * (1.0 - saturate((sqrt(dot(wp, wp)) - SM_JARAK * 0.6) / (SM_JARAK * 0.4)));
+        vec3 smL3 = smLit(v_shadow, smN, normalize(v_sun));
+        float smT = max(max(smL3.x, smL3.y), smL3.z);
+        smKol = mix(smKol, _finalColor.rgb * (smL3 / max(smT, 0.001)) * 0.6, saturate(smT * 2.0));
+        shadow = smGelap(smL3) * smSky * (1.0 - saturate((sqrt(dot(wp, wp)) - SM_JARAK * 0.6) / (SM_JARAK * 0.4)));
     }
 #endif
     float nolight = (1.0 - uv1.x);
@@ -1187,7 +1188,7 @@ void main() {
 #endif
     shadow = mix(0.0, 0.65, shadow);
     glowShN = saturate(shadow / 0.65);
-    _finalColor.rgb = mix(_finalColor.rgb, vec3(0.0, 0.0, 0.12), shadow);
+    _finalColor.rgb = mix(_finalColor.rgb, smKol, shadow);
 
     float awKena = 0.0;
 #if (1)
@@ -1680,16 +1681,6 @@ void main() {
             _finalColor.rgb += glowBloom(oreTex.rgb * oreGlow * (0.85) * gf);
         }
     }
-
-#if DAUN_TEMBUS && defined(ALPHA_TEST)
-    {
-        float lfKubus = 1.0 - step(0.3, abs(Ng.x)) * step(0.3, abs(Ng.z));
-        float lfHijau = smoothstep(0.0, 0.08, diffuse.g - max(diffuse.r, diffuse.b) * 0.9);
-        float lfBelakang = pow(saturate(dot(-V, specS)), DAUN_TAJAM);
-        float lfSinar = wk * uv1.y * (1.0 - glowShN) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
-        _finalColor.rgb += diffuse.rgb * vec3(0.85, 1.0, 0.35) * (DAUN_KUAT * lfKubus * lfHijau * lfBelakang * lfSinar);
-    }
-#endif
 
 #elif defined(TRANSPARENT)
     bool banyu = (kolor.b > kolor.g || kolor.b > kolor.r);

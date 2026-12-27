@@ -33,6 +33,12 @@ vec3 smTint(vec2 uv, float zr, float kz, float zb) {
 #endif
 }
 
+//warna tembus di texel bulat tt (dipakai untuk interpolasi bilinear tepi bayangan kaca)
+vec3 smTintAt(vec2 tt, float ci, float s, float zr, float kz, float zb) {
+    vec2 uv = (vec2(clamp(tt.x, 0.0, s - 1.0) + ci * s, clamp(tt.y, 0.0, s - 1.0)) + 0.5) / vec2(3.0 * s, s);
+    return smTint(uv, zr, kz, zb);
+}
+
 //penutup tersaring: pcf tent 4x4, interior diloncati
 float smOcc(vec2 t, float ci, float s, float zr, float kz, float zb) {
 #if SM_PCF
@@ -80,8 +86,13 @@ vec3 smCasc(vec2 p, float ci, float zr, float rad, float g) {
     vec2 t = (p * 0.5 + 0.5) * s - 0.5;
     vec3 res = vec3_splat(1.0 - smOcc(t, ci, s, zr, kz, zb));
 #if SM_CAST_TRANS
-    vec2 c = clamp(floor((p * 0.5 + 0.5) * s), vec2_splat(0.0), vec2_splat(s - 1.0));
-    res *= smTint((vec2(c.x + ci * s, c.y) + 0.5) / vec2(3.0 * s, s), zr, kz, zb);
+    vec2 tb = floor(t);
+    vec2 tf = fract(t);
+    vec3 k00 = smTintAt(tb, ci, s, zr, kz, zb);
+    vec3 k10 = smTintAt(tb + vec2(1.0, 0.0), ci, s, zr, kz, zb);
+    vec3 k01 = smTintAt(tb + vec2(0.0, 1.0), ci, s, zr, kz, zb);
+    vec3 k11 = smTintAt(tb + vec2(1.0, 1.0), ci, s, zr, kz, zb);
+    res *= mix(mix(k00, k10, tf.x), mix(k01, k11, tf.x), tf.y);
 #endif
     return res;
 }
