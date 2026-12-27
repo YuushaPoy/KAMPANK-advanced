@@ -84,6 +84,9 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_TEBAL_LINTAS 0.06
 #define SSR_M_KONT 0.25
 #define SSR_M_CERMIN 0.0
+#define SSR_M_BURAM0 0.006
+#define SSR_M_BURAM1 0.004
+#define SSR_M_BURAM_MAX 0.06
 #define SSR_M_REKURSIF 0.25
 #define SSR_M_LAMPU0 0.4
 #define SSR_M_LAMPU1 0.8
@@ -564,7 +567,19 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
             float edge = smoothstep(0.0, 0.08, min(em.x, em.y));
             float jauh = 1.0 - smoothstep(SSR_M_JAUH0, SSR_M_JAUH1, t);
             float metalHit = texture2DLod(s_PrevDataBuffer, uvh, 0.0).a;
-            return vec4(texture2DLod(s_PrevScreenBuffer, uvh, 0.0).rgb, edge * jauh * mix(1.0, SSR_M_REKURSIF, metalHit));
+            float bRad = min(SSR_M_BURAM0 + SSR_M_BURAM1 * t, SSR_M_BURAM_MAX);
+            float bAng = jit * 6.2831853;
+            vec3 bSum = texture2DLod(s_PrevScreenBuffer, uvh, 0.0).rgb;
+            float bW = 1.0;
+            for (int bi = 0; bi < 8; bi++) {
+                float bR = sqrt((float(bi) + 0.5) * 0.125);
+                float bT = float(bi) * 2.3999632 + bAng;
+                vec2 bUv = clamp(uvh + vec2(cos(bT), sin(bT) * 2.0) * (bR * bRad), 0.001, 0.999);
+                float bK = 1.0 - bR * 0.6;
+                bSum += texture2DLod(s_PrevScreenBuffer, bUv, 0.0).rgb * bK;
+                bW += bK;
+            }
+            return vec4(bSum / bW, edge * jauh * mix(1.0, SSR_M_REKURSIF, metalHit));
         }
         behindPrev = behind;
         wSPrev = wS;
