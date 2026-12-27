@@ -1222,7 +1222,7 @@ void main() {
     if (smSky > 0.0 && v_shadow.w > 0.0 && dot(wp, wp) < SM_JARAK * SM_JARAK) {
         vec3 smL3 = smLit(v_shadow, smN, normalize(v_sun));
         float smT = max(max(smL3.x, smL3.y), smL3.z);
-        smKol = mix(smKol, _finalColor.rgb * (smL3 / max(smT, 0.001)) * 0.6, saturate(smT * 2.0));
+        smKol = mix(smKol, _finalColor.rgb * (smL3 / max(smT, 0.001)) * 0.5, saturate(smT * 3.0));
         shadow = smGelap(smL3) * smSky * (1.0 - saturate((sqrt(dot(wp, wp)) - SM_JARAK * 0.6) / (SM_JARAK * 0.4)));
     }
 #endif

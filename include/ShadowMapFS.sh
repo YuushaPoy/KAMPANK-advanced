@@ -25,7 +25,7 @@ vec3 smTint(vec2 uv, float zr, float kz, float zb) {
     vec3 tint = vec3_splat(1.0);
     if (gl > 0.0) {
         vec3 c = texture2DLod(s_ShadowColor, uv, 0.0).xyz;
-        tint = mix(vec3_splat(1.0), c / max(max(c.x, c.y), max(c.z, 0.001)), 0.85) * 0.7;
+        tint = pow(c / max(max(c.x, c.y), max(c.z, 0.001)), vec3_splat(SM_TINT_SAT)) * SM_TINT_GELAP;
     }
     return mix(vec3_splat(1.0), tint, gl);
 #else
