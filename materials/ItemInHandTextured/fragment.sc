@@ -155,8 +155,5 @@ void main() {
 
     albedo.rgb = applyFog(albedo.rgb, v_fog.rgb, v_fog.a);
     gl_FragColor = albedo;
-#if 1
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.0, 1.0, 0.0), 0.5);
-#endif
 #endif
 }

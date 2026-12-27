@@ -317,8 +317,5 @@ void main() {
         albedo.rgb = actorHaze(albedo.rgb, v_fog, v_clipPosition);
     }
     gl_FragColor = albedo;
-#if 1
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 1.0, 0.0), 0.5);
-#endif
 #endif
 }
