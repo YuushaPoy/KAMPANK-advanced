@@ -93,7 +93,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_BURAM0 0.006
 #define SSR_M_BURAM1 0.004
 #define SSR_M_BURAM_MAX 0.06
-#define SSR_M_REKURSIF 0.25
+#define SSR_M_REKURSIF 0.75
 #define SSR_M_LAMPU0 0.4
 #define SSR_M_LAMPU1 0.8
 #define SSR_M_NORMALMAP 0.3
