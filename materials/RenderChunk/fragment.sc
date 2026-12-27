@@ -76,8 +76,8 @@ uniform vec4 GameTimeOfDay;
 #define BLOOM_N 12
 #define BLOOM_R 0.07
 #define BLOOM_KUAT 2.2
-#define SSR_M_LANGKAH 16
-#define SSR_M_RASIO 1.2
+#define SSR_M_LANGKAH 10
+#define SSR_M_RASIO 1.34
 #define SSR_M_JAUH0 14.0
 #define SSR_M_JAUH1 30.0
 #define SSR_M_TEBAL 0.12
@@ -85,9 +85,9 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_KONT 0.25
 #define SSR_M_CERMIN 0.0
 #define SHEET_DBG 0
-#define NM_JARAK 32.0
-#define SSR_M_JARAK_PIX0 20.0
-#define SSR_M_JARAK_PIX1 36.0
+#define NM_JARAK 20.0
+#define SSR_M_JARAK_PIX0 14.0
+#define SSR_M_JARAK_PIX1 26.0
 #define SHEET_KONF 0.12
 #define SHEET_JMAX 1.5
 #define SSR_M_BURAM0 0.006
@@ -551,7 +551,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
         } else if (i > 0 && behind != behindPrev && abs(wS - wSPrev) < SSR_M_KONT * wS) {
             float lo = tPrev;
             float hi = t;
-            for (int k = 0; k < 5; k++) {
+            for (int k = 0; k < 3; k++) {
                 float mid = (lo + hi) * 0.5;
                 vec4 em = ssrEval(o, R, mid);
                 if ((em.z > 1.0) == behindPrev) {

@@ -86,6 +86,7 @@ vec3 smCasc(vec2 p, float ci, float zr, float rad, float g) {
     vec2 t = (p * 0.5 + 0.5) * s - 0.5;
     vec3 res = vec3_splat(1.0 - smOcc(t, ci, s, zr, kz, zb));
 #if SM_CAST_TRANS
+#if SM_TINT_PCF
     vec2 tb = floor(t);
     vec2 tf = fract(t);
     vec3 k00 = smTintAt(tb, ci, s, zr, kz, zb);
@@ -93,6 +94,9 @@ vec3 smCasc(vec2 p, float ci, float zr, float rad, float g) {
     vec3 k01 = smTintAt(tb + vec2(0.0, 1.0), ci, s, zr, kz, zb);
     vec3 k11 = smTintAt(tb + vec2(1.0, 1.0), ci, s, zr, kz, zb);
     res *= mix(mix(k00, k10, tf.x), mix(k01, k11, tf.x), tf.y);
+#else
+    res *= smTintAt(floor(t + 0.5), ci, s, zr, kz, zb);
+#endif
 #endif
     return res;
 }

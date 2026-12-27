@@ -12,6 +12,7 @@
 #define SM_JARAK 64.0
 #define SM_CAST_ALPHA 1
 #define SM_CAST_TRANS 1
+#define SM_TINT_PCF 0
 #define SM_TINT_SAT 1.6
 #define SM_TINT_GELAP 0.5
 #define SM_EXPOS 0.75
