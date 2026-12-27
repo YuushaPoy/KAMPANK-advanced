@@ -84,6 +84,8 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_TEBAL_LINTAS 0.06
 #define SSR_M_KONT 0.25
 #define SSR_M_CERMIN 0.0
+#define SHEET_KONF 0.12
+#define SHEET_JMAX 1.5
 #define SSR_M_BURAM0 0.006
 #define SSR_M_BURAM1 0.004
 #define SSR_M_BURAM_MAX 0.06
@@ -799,7 +801,7 @@ vec3 normalmapN(vec3 N, vec3 T, vec3 B, vec3 normalmap) {
 }
 
 //sheet
-vec2 sheetLocal(vec3 pp, vec3 nn, vec2 uv) {
+vec2 sheetLocal(vec3 pp, vec3 nn, vec2 uv, vec2 ext) {
     vec3 an = abs(nn);
     vec2 w = (an.y > 0.5) ? pp.xz : ((an.x > 0.5) ? vec2(pp.z, pp.y) : vec2(pp.x, pp.y));
     vec2 dwx = dFdx(w);
@@ -813,7 +815,14 @@ vec2 sheetLocal(vec3 pp, vec3 nn, vec2 uv) {
     float sv = lurus ? cvB : cvA;
     float wu = lurus ? w.x : w.y;
     float wv = lurus ? w.y : w.x;
-    return vec2(su >= 0.0 ? fract(wu) : fract(-wu), sv >= 0.0 ? fract(wv) : fract(-wv));
+    vec2 locD = vec2(su >= 0.0 ? fract(wu) : fract(-wu), sv >= 0.0 ? fract(wv) : fract(-wv));
+    float det = abs(dwx.x * dwy.y - dwx.y * dwy.x);
+    float konf = det / max(length(dwx) * length(dwy), 0.000001);
+    float jMax = max(length(dwx), length(dwy));
+    if (konf < SHEET_KONF || jMax > SHEET_JMAX) {
+        return fract(uv / ext);
+    }
+    return locD;
 }
 
 void main() {
@@ -861,15 +870,15 @@ void main() {
     vec4 sheetNrm = vec4(0.5, 0.5, 1.0, 1.0);
 #if (1) && (!defined(SEASONS) || defined(ALPHA_TEST)) && (defined(OPAQUE) || defined(ALPHA_TEST))
     vec3 sheetNg = normalize(cross(dFdx(p.xyz), dFdy(p.xyz)));
-    sheetLoc = min(sheetLocal(p.xyz, sheetNg, v_texcoord0), vec2(0.999, 0.999));
+    vec2 sheetAtlas = vec2(textureSize(s_MatTexture, 0));
+    if ((vec2(0.0, 0.0)).x > 0.5) {
+        sheetAtlas = (vec2(0.0, 0.0));
+    }
+    vec2 sheetExt = vec2((32.0), (32.0)) / sheetAtlas;
+    sheetLoc = clamp(sheetLocal(p.xyz, sheetNg, v_texcoord0, sheetExt), vec2(0.001, 0.001), vec2(0.999, 0.999));
     vec4 sheetRaw = texture2DLod(s_MatTexture, v_texcoord0, 0.0);
     if (int(sheetRaw.w * 255.0 + 0.5) == (249)) {
         sheetOn = true;
-        vec2 sheetAtlas = vec2(textureSize(s_MatTexture, 0));
-        if ((vec2(0.0, 0.0)).x > 0.5) {
-            sheetAtlas = (vec2(0.0, 0.0));
-        }
-        vec2 sheetExt = vec2((32.0), (32.0)) / sheetAtlas;
         vec2 sheetOrg = v_texcoord0 - sheetLoc * sheetExt;
         uvS = sheetOrg + sheetLoc * 0.5 * sheetExt;
         sheetData = texture2DLod(s_MatTexture, sheetOrg + (vec2(0.0, 0.5) + sheetLoc * 0.5) * sheetExt, 0.0);
