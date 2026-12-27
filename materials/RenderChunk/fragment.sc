@@ -1681,7 +1681,7 @@ void main() {
         }
     }
 
-#if DAUN_TEMBUS && !defined(SEASONS)
+#if DAUN_TEMBUS && defined(ALPHA_TEST)
     {
         float lfKubus = 1.0 - step(0.3, abs(Ng.x)) * step(0.3, abs(Ng.z));
         float lfHijau = smoothstep(0.0, 0.08, diffuse.g - max(diffuse.r, diffuse.b) * 0.9);
