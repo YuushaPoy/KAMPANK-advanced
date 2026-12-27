@@ -84,6 +84,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_TEBAL_LINTAS 0.06
 #define SSR_M_KONT 0.25
 #define SSR_M_CERMIN 0.0
+#define SHEET_DBG 1
 #define SHEET_KONF 0.12
 #define SHEET_JMAX 1.5
 #define SSR_M_BURAM0 0.006
@@ -801,7 +802,7 @@ vec3 normalmapN(vec3 N, vec3 T, vec3 B, vec3 normalmap) {
 }
 
 //sheet
-vec2 sheetLocal(vec3 pp, vec3 nn, vec2 uv, vec2 ext) {
+vec3 sheetLocal(vec3 pp, vec3 nn, vec2 uv, vec2 ext) {
     vec3 an = abs(nn);
     vec2 w = (an.y > 0.5) ? pp.xz : ((an.x > 0.5) ? vec2(pp.z, pp.y) : vec2(pp.x, pp.y));
     vec2 dwx = dFdx(w);
@@ -820,9 +821,9 @@ vec2 sheetLocal(vec3 pp, vec3 nn, vec2 uv, vec2 ext) {
     float konf = det / max(length(dwx) * length(dwy), 0.000001);
     float jMax = max(length(dwx), length(dwy));
     if (konf < SHEET_KONF || jMax > SHEET_JMAX) {
-        return fract(uv / ext);
+        return vec3(fract(uv / ext), 1.0);
     }
-    return locD;
+    return vec3(locD, 0.0);
 }
 
 void main() {
@@ -875,7 +876,8 @@ void main() {
         sheetAtlas = (vec2(0.0, 0.0));
     }
     vec2 sheetExt = vec2((32.0), (32.0)) / sheetAtlas;
-    sheetLoc = clamp(sheetLocal(p.xyz, sheetNg, v_texcoord0, sheetExt), vec2(0.001, 0.001), vec2(0.999, 0.999));
+    vec3 sheetL3 = sheetLocal(p.xyz, sheetNg, v_texcoord0, sheetExt);
+    sheetLoc = clamp(sheetL3.xy, vec2(0.001, 0.001), vec2(0.999, 0.999));
     vec4 sheetRaw = texture2DLod(s_MatTexture, v_texcoord0, 0.0);
     if (int(sheetRaw.w * 255.0 + 0.5) == (249)) {
         sheetOn = true;
@@ -888,6 +890,11 @@ void main() {
 #endif
 
     vec4 diffuse = texture2D(s_MatTexture, uvS);
+#if SHEET_DBG && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+    if (sheetOn) {
+        diffuse.rgb = mix(diffuse.rgb, (sheetL3.z > 0.5) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), 0.5);
+    }
+#endif
     bool portalNeth = (diffuse.b > 0.3) && (diffuse.r > diffuse.g * 1.25) && (diffuse.b > diffuse.g * 1.6) && (diffuse.b >= diffuse.r);
 
 #if defined(ALPHA_TEST)
