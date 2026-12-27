@@ -84,7 +84,10 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_TEBAL_LINTAS 0.06
 #define SSR_M_KONT 0.25
 #define SSR_M_CERMIN 0.0
-#define SHEET_DBG 1
+#define SHEET_DBG 0
+#define NM_JARAK 32.0
+#define SSR_M_JARAK_PIX0 20.0
+#define SSR_M_JARAK_PIX1 36.0
 #define SHEET_KONF 0.12
 #define SHEET_JMAX 1.5
 #define SSR_M_BURAM0 0.006
@@ -574,8 +577,8 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY) {
             float bAng = jit * 6.2831853;
             vec3 bSum = texture2DLod(s_PrevScreenBuffer, uvh, 0.0).rgb;
             float bW = 1.0;
-            for (int bi = 0; bi < 8; bi++) {
-                float bR = sqrt((float(bi) + 0.5) * 0.125);
+            for (int bi = 0; bi < 5; bi++) {
+                float bR = sqrt((float(bi) + 0.5) * 0.2);
                 float bT = float(bi) * 2.3999632 + bAng;
                 vec2 bUv = clamp(uvh + vec2(cos(bT), sin(bT) * 2.0) * (bR * bRad), 0.001, 0.999);
                 float bK = 1.0 - bR * 0.6;
@@ -801,6 +804,10 @@ vec3 normalmapN(vec3 N, vec3 T, vec3 B, vec3 normalmap) {
 #endif
 }
 
+vec3 nmV(vec3 N, vec3 T, vec3 B, vec3 raw, float kuat) {
+    return normalmapN(N, T, B, vec3(raw.xy * kuat, raw.z));
+}
+
 //sheet
 vec3 sheetLocal(vec3 pp, vec3 nn, vec2 uv, vec2 ext) {
     vec3 an = abs(nn);
@@ -869,6 +876,7 @@ void main() {
     vec4 sheetData = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 sheetEmi = vec3(0.0, 0.0, 0.0);
     vec4 sheetNrm = vec4(0.5, 0.5, 1.0, 1.0);
+    vec3 nmRaw = vec3(0.0, 0.0, 1.0);
 #if (1) && (!defined(SEASONS) || defined(ALPHA_TEST)) && (defined(OPAQUE) || defined(ALPHA_TEST))
     vec3 sheetNg = normalize(cross(dFdx(p.xyz), dFdy(p.xyz)));
     vec2 sheetAtlas = vec2(textureSize(s_MatTexture, 0));
@@ -885,7 +893,14 @@ void main() {
         uvS = sheetOrg + sheetLoc * 0.5 * sheetExt;
         sheetData = texture2DLod(s_MatTexture, sheetOrg + (vec2(0.0, 0.5) + sheetLoc * 0.5) * sheetExt, 0.0);
         sheetEmi = texture2DLod(s_MatTexture, sheetOrg + (vec2(0.5, 0.5) + sheetLoc * 0.5) * sheetExt, 0.0).rgb;
-        sheetNrm = texture2DLod(s_MatTexture, sheetOrg + ((vec2(0.5, 0.0)) + sheetLoc * 0.5) * sheetExt, 0.0);
+        if (dot(v_worldPos, v_worldPos) < NM_JARAK * NM_JARAK) {
+            sheetNrm = texture2DLod(s_MatTexture, sheetOrg + ((vec2(0.5, 0.0)) + sheetLoc * 0.5) * sheetExt, 0.0);
+            if (sheetNrm.r <= 0.0 && sheetNrm.g <= 0.0 && sheetNrm.b <= 0.0) {
+                sheetNrm.rgb = vec3(0.5, 0.5, 1.0);
+            }
+            nmRaw = sheetNrm.rgb * 2.0 - 1.0;
+            nmRaw.z = max(nmRaw.z, 0.2);
+        }
     }
 #endif
 
@@ -1237,7 +1252,7 @@ void main() {
 
 #if (1)
     if (sheetOn && (0.0) > 0.0) {
-        vec3 reliefN = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (5.0)));
+        vec3 reliefN = nmV(N, nmT, nmB, nmRaw, (5.0));
         vec3 reliefL = normalize((vec3(0.4, 0.8, 0.45)));
         float reliefD = dot(reliefN, reliefL) - dot(N, reliefL);
         float reliefLit = mix(0.4, 1.0, max(siangd, uv1.x));
@@ -1257,15 +1272,15 @@ void main() {
 
         vec3 Nm = N;
         if (sheetOn) {
-            Nm = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (0.25)));
+            Nm = nmV(N, nmT, nmB, nmRaw, (0.25));
         }
         vec3 NmR = N;
         if (sheetOn) {
-            NmR = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (1.5)));
+            NmR = nmV(N, nmT, nmB, nmRaw, (1.5));
         }
         vec3 NmG = N;
         if (sheetOn) {
-            NmG = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, SPEC_DISTORSI));
+            NmG = nmV(N, nmT, nmB, nmRaw, SPEC_DISTORSI);
         }
         float NdotVm = clamp(dot(Nm, V), 0.001, 1.0);
         vec3 fr = fresnel(vec3_splat(0.3), NdotVm) * metalAmt;
@@ -1274,7 +1289,7 @@ void main() {
         vec3 RmR = reflect(-V, NmR);
         vec3 NmC = N;
         if (sheetOn) {
-            NmC = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (1.5) * (0.3)));
+            NmC = nmV(N, nmT, nmB, nmRaw, (1.5) * (0.3));
         }
 
         if (N.y > 0.5) {
@@ -1314,7 +1329,7 @@ void main() {
 
         vec3 NmD = N;
         if (sheetOn) {
-            NmD = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (5.0)));
+            NmD = nmV(N, nmT, nmB, nmRaw, (5.0));
         }
         vec3 reliefLd = normalize((vec3(0.4, 0.8, 0.45)));
         float reliefLambat = dot(NmD, reliefLd) - dot(N, reliefLd);
@@ -1328,11 +1343,11 @@ void main() {
     }
 #if SSR_METAL && !defined(SEASONS)
     {
-        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
+        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - smoothstep(SSR_M_JARAK_PIX0, SSR_M_JARAK_PIX1, length(wp)));
         if (metalic && ssrAktif > 0.001) {
             vec3 NmS = N;
             if (sheetOn) {
-                NmS = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (0.25)));
+                NmS = nmV(N, nmT, nmB, nmRaw, (0.25));
             }
             float NdotVs = clamp(dot(NmS, V), 0.001, 1.0);
             vec3 frS = fresnel(vec3_splat(0.3), NdotVs) * metalAmt;
@@ -1610,11 +1625,11 @@ void main() {
 
         vec3 Nm = N;
         if (sheetOn) {
-            Nm = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (0.25)));
+            Nm = nmV(N, nmT, nmB, nmRaw, (0.25));
         }
         vec3 NmG = N;
         if (sheetOn) {
-            NmG = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, SPEC_DISTORSI));
+            NmG = nmV(N, nmT, nmB, nmRaw, SPEC_DISTORSI);
         }
         float NdotVm = clamp(dot(Nm, V), 0.001, 1.0);
         vec3 fr = fresnel(vec3_splat(0.3), NdotVm) * metalAmt;
@@ -1662,11 +1677,11 @@ void main() {
     }
 #if SSR_METAL && !defined(SEASONS)
     {
-        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
+        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - smoothstep(SSR_M_JARAK_PIX0, SSR_M_JARAK_PIX1, length(wp)));
         if (metalic && ssrAktif > 0.001) {
             vec3 NmS = N;
             if (sheetOn) {
-                NmS = normalmapN(N, nmT, nmB, normalmapDecode(sheetNrm, (0.25)));
+                NmS = nmV(N, nmT, nmB, nmRaw, (0.25));
             }
             float NdotVs = clamp(dot(NmS, V), 0.001, 1.0);
             vec3 frS = fresnel(vec3_splat(0.3), NdotVs) * metalAmt;
