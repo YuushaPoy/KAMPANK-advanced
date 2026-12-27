@@ -80,4 +80,7 @@ void main() {
     diffuse = applyHudOpacity(diffuse, HudOpacity);
     diffuse = applyFog(diffuse, v_fog);
     gl_FragColor = diffuse;
+#if 1
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.0, 0.0), 0.5);
+#endif
 }

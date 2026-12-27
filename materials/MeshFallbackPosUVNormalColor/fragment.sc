@@ -117,5 +117,8 @@ void main() {
     diffuse.rgb = applyFog(diffuse.rgb, v_fog.rgb, v_fog.a);
 
     gl_FragColor = diffuse;
+#if 1
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.0, 0.3, 1.0), 0.5);
+#endif
 #endif
 }
