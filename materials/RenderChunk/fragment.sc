@@ -59,7 +59,7 @@ uniform vec4 GameTimeOfDay;
 #define KACA_HALUS 1
 #define GENANGAN 1
 #define GENANGAN_AMBANG 0.55
-#define GENANGAN_KUAT 0.8
+#define GENANGAN_KUAT 1.0
 #define FOG_MATAHARI 1
 #define FOG_MATAHARI_POW 5.0
 #define FOG_MATAHARI_KUAT 0.35
@@ -1381,7 +1381,7 @@ void main() {
 #if (GENANGAN || GLOSI) && !defined(SEASONS)
     {
         float gnNv = saturate(dot(N, V));
-        float gnFr = 0.12 + 0.88 * pow(1.0 - gnNv, 3.0);
+        float gnFr = 0.3 + 0.7 * pow(1.0 - gnNv, 3.0);
         float gnW = 0.0;
 #if GENANGAN
         gnW = hujand * smoothstep(0.7, 0.95, uv1.y) * smoothstep(0.7, 0.95, N.y) * gnGenangan(p.xz) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (metalic ? 0.0 : 1.0);
