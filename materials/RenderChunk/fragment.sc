@@ -60,6 +60,13 @@ uniform vec4 GameTimeOfDay;
 #define GENANGAN 1
 #define GENANGAN_AMBANG 0.55
 #define GENANGAN_KUAT 0.8
+#define FOG_MATAHARI 1
+#define FOG_MATAHARI_POW 5.0
+#define FOG_MATAHARI_KUAT 0.35
+#define KILAU 1
+#define KILAU_KUAT 2.0
+#define KILAU_TAJAM 60.0
+#define KILAU_PADAT 0.14
 #define GLOSI 1
 #define GLOSI_KUAT 0.45
 #define PANAS 1
@@ -629,6 +636,12 @@ float gnNoise(vec2 x, float per) {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+float klHash(vec3 q) {
+    q = fract(q * vec3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yxz + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
 float gnGenangan(vec2 pxz) {
     float n = gnNoise(pxz / 4.0, 4.0) * 0.65 + gnNoise(pxz / 2.0, 8.0) * 0.35;
     return smoothstep(GENANGAN_AMBANG, GENANGAN_AMBANG + 0.12, n);
@@ -1176,6 +1189,13 @@ void main() {
     float soreHujan = (1.0 - smoothstep(0.0, 0.35, hujand)) * smoothstep(0.05, 0.2, max(fclr.r, max(fclr.g, fclr.b)) - min(fclr.r, min(fclr.g, fclr.b)));
     float soreWin = smoothstep((0.35), (0.9), 4.0 * wk * (1.0 - wk)) * soreHujan;
     vec4 fogS = mix(v_fog, vec4((vec3(1.0, 0.82, 0.3)), v_fog.a), duskW * (0.75) * soreWin);
+#if FOG_MATAHARI
+    {
+        float fgG = pow(saturate(dot(normalize(wp), specS)), FOG_MATAHARI_POW) * specGate;
+        float fgGate = (1.0 - hujand) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - isudw) * smoothstep(0.1, 0.4, wk);
+        fogS.rgb += mix(vec3(1.0, 0.95, 0.8), vec3(1.0, 0.6, 0.25), duskW) * (fgG * fgGate * FOG_MATAHARI_KUAT);
+    }
+#endif
 
 #if defined(OPAQUE)
     float dudan = smoothstep(0.55, 0.1, fctl.r) * uv1.y;
@@ -1377,6 +1397,19 @@ void main() {
             float gnK = saturate(gnTot * gnFr);
             _finalColor.rgb = mix(_finalColor.rgb, gnS.rgb, gnK * gnS.a);
             _finalColor.rgb = mix(_finalColor.rgb, FogColor.rgb, gnK * (1.0 - gnS.a) * smoothstep(0.6, 0.9, uv1.y));
+        }
+    }
+#endif
+
+#if KILAU && !defined(SEASONS)
+    if (int(oreTex.w * 255.0 + 0.5) == 248) {
+        vec3 klC = floor(p.xyz * 16.0 + N * 0.5);
+        float klH = klHash(klC);
+        if (klH > 1.0 - KILAU_PADAT) {
+            vec3 klN = normalize(N + (vec3(klHash(klC + 7.1), klHash(klC + 13.7), klHash(klC + 21.3)) - 0.5) * 1.2);
+            float klR = saturate(dot(reflect(-V, klN), specS));
+            float klGate = specGate * smoothstep(0.1, 0.4, wk) * (1.0 - hujand) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - isudw) * smoothstep(0.5, 0.9, uv1.y) * (1.0 - shadow);
+            _finalColor.rgb += vec3(1.0, 0.97, 0.9) * (pow(klR, KILAU_TAJAM) * KILAU_KUAT * klGate);
         }
     }
 #endif
