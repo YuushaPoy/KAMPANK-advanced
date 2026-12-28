@@ -913,6 +913,7 @@ void main() {
             }
             nmRaw = sheetNrm.rgb * 2.0 - 1.0;
             nmRaw.z = max(nmRaw.z, 0.2);
+            nmRaw.xy *= 1.0 - smoothstep(NM_JARAK * 0.45, NM_JARAK, length(v_worldPos));
         }
     }
 #endif
