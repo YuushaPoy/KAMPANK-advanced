@@ -107,6 +107,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_BURAM1 0.004
 #define SSR_M_BURAM_MAX 0.06
 #define SSR_M_KASAR_KALI 2.5
+#define SSR_M_TINGGI 0.12
 #define SSR_M_ISI_ON 1
 #define SSR_M_ISI_KUAT 0.55
 #define SSR_M_ISI_BURAM 0.03
@@ -584,7 +585,8 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
         float wS = e.w / max(r, 0.0001);
         bool behind = r > 1.0;
         bool kena = false;
-        if (behind && r < 1.0 + SSR_M_TEBAL) {
+        float rDN = dot(R, N);
+        if (behind && r < 1.0 + SSR_M_TEBAL && rDN * t > SSR_M_TINGGI) {
             kena = true;
         } else if (i > 0 && behind != behindPrev && abs(wS - wSPrev) < SSR_M_KONT * wS) {
             float lo = tPrev;
@@ -599,7 +601,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
                 }
             }
             vec4 ev = ssrEval(o, R, hi);
-            if (abs(ev.z - 1.0) < SSR_M_TEBAL_LINTAS) {
+            if (abs(ev.z - 1.0) < SSR_M_TEBAL_LINTAS && rDN * hi > SSR_M_TINGGI) {
                 t = hi;
                 kena = true;
             }
