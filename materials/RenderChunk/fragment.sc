@@ -95,11 +95,14 @@ uniform vec4 GameTimeOfDay;
 #define SSR_K_JAUH0 10.0
 #define SSR_K_JAUH1 24.0
 #define BLOOM_DATA 1
-#define BLOOM_N 12
+#define BLOOM_N 8
+#define BLOOM_JARAK 80.0
 #define BLOOM_R 0.07
 #define BLOOM_KUAT 2.2
-#define SSR_M_LANGKAH 10
-#define SSR_M_RASIO 1.34
+#define SSR_M_LANGKAH 8
+#define SSR_M_RASIO 1.44
+#define SSR_M_REFINE 2
+#define SSR_M_BURAM_N 4
 #define SSR_M_JAUH0 14.0
 #define SSR_M_JAUH1 30.0
 #define SSR_M_TEBAL 0.12
@@ -601,7 +604,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
         } else if (i > 0 && behind != behindPrev && abs(wS - wSPrev) < SSR_M_KONT * wS) {
             float lo = tPrev;
             float hi = t;
-            for (int k = 0; k < 3; k++) {
+            for (int k = 0; k < SSR_M_REFINE; k++) {
                 float mid = (lo + hi) * 0.5;
                 vec4 em = ssrEval(o, R, mid);
                 if ((em.z > 1.0) == behindPrev) {
@@ -628,8 +631,8 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
             float bAng = jit * 6.2831853;
             vec3 bSum = texture2DLod(s_PrevScreenBuffer, uvh, 0.0).rgb;
             float bW = 1.0;
-            for (int bi = 0; bi < 5; bi++) {
-                float bR = sqrt((float(bi) + 0.5) * 0.2);
+            for (int bi = 0; bi < SSR_M_BURAM_N; bi++) {
+                float bR = sqrt((float(bi) + 0.5) * (1.0 / float(SSR_M_BURAM_N)));
                 float bT = float(bi) * 2.3999632 + bAng;
                 vec2 bUv = clamp(uvh + vec2(cos(bT), sin(bT) * 2.0) * (bR * bRad), 0.001, 0.999);
                 float bK = 1.0 - bR * 0.6;
@@ -2224,7 +2227,10 @@ void main() {
 
 #if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
     vec2 blUv = bloomUv(wp, gl_FragCoord.xy);
-    vec3 blm = bloomPrev(blUv, gl_FragCoord.xy);
+    vec3 blm = vec3_splat(0.0);
+    if (lenWp < BLOOM_JARAK) {
+        blm = bloomPrev(blUv, gl_FragCoord.xy);
+    }
 #if PANAS
     {
         float pnS = saturate((blm.r - blm.g - blm.b * 0.5) * PANAS_GAIN) * (1.0 - isudw) * (1.0 - hujand);
