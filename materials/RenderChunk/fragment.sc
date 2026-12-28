@@ -60,6 +60,14 @@ uniform vec4 GameTimeOfDay;
 #define GENANGAN 1
 #define GENANGAN_AMBANG 0.55
 #define GENANGAN_KUAT 1.0
+#define RIAK_ON 1
+#define RIAK_UKURAN 1.0
+#define RIAK_KECEPATAN 1.1
+#define RIAK_DISTORSI 0.8
+#define RIAK_TERANG 0.18
+#define BASAH_ON 1
+#define BASAH_GELAP 0.22
+#define BASAH_SAT 0.15
 #define SM_AWAN_ON 1
 #define SM_AWAN 0.85
 #define SNELL_MATAHARI 1
@@ -681,6 +689,23 @@ float klHash(vec3 q) {
 float gnGenangan(vec2 pxz) {
     float n = gnNoise(pxz / 4.0, 4.0) * 0.65 + gnNoise(pxz / 2.0, 8.0) * 0.35;
     return smoothstep(GENANGAN_AMBANG, GENANGAN_AMBANG + 0.12, n);
+}
+
+vec3 gnRiak(vec2 pxz, float tm) {
+    vec2 g = pxz * (1.0 / RIAK_UKURAN);
+    vec2 c = floor(g);
+    vec2 f = g - c;
+    float h0 = klHash(vec3(c, 3.7));
+    vec2 ctr = vec2(0.3 + 0.4 * klHash(vec3(c, 11.1)), 0.3 + 0.4 * klHash(vec3(c, 23.9)));
+    float life = fract(tm * RIAK_KECEPATAN + h0);
+    float act = step(0.35, klHash(vec3(c, 41.3)));
+    vec2 dv = f - ctr;
+    float d = length(dv);
+    float x = d - life * 0.3;
+    float env = exp(-x * x * 500.0) * (1.0 - life) * (1.0 - life) * act;
+    float dh = cos(x * 40.0) * env;
+    vec2 dir = dv / max(d, 0.0001);
+    return vec3(dir * dh, env);
 }
 
 vec3 sunGlowDir() {
@@ -1425,6 +1450,16 @@ void main() {
     }
 #endif
 
+#if BASAH_ON && !defined(SEASONS)
+    {
+        int bsC = int(oreTex.w * 255.0 + 0.5);
+        float bsW = hujand * smoothstep(0.7, 0.95, uv1.y) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * ((bsC == 252 || bsC == 253) ? 0.0 : 1.0) * (metalic ? 0.0 : 1.0);
+        float bsL = dot(_finalColor.rgb, vec3(0.299, 0.587, 0.114));
+        vec3 bsC2 = mix(vec3_splat(bsL), _finalColor.rgb, 1.0 + BASAH_SAT);
+        _finalColor.rgb = mix(_finalColor.rgb, bsC2 * (1.0 - BASAH_GELAP), bsW);
+    }
+#endif
+
 #if (GENANGAN || GLOSI) && !defined(SEASONS)
     {
         float gnNv = saturate(dot(N, V));
@@ -1441,10 +1476,18 @@ void main() {
         float gnTot = max(gnW * GENANGAN_KUAT, glW * GLOSI_KUAT);
         if (gnTot > 0.01) {
             _finalColor.rgb *= 1.0 - 0.3 * gnW;
-            vec4 gnS = ssrMetal(wp, reflect(-V, N), N, gl_FragCoord.xy, 0.0);
+            vec3 gnRp = vec3_splat(0.0);
+#if RIAK_ON
+            if (gnW > 0.05) {
+                gnRp = gnRiak(p.xz, ViewPositionAndTime.w) * gnW;
+            }
+#endif
+            vec3 gnNr = normalize(N + vec3(gnRp.x, 0.0, gnRp.y) * RIAK_DISTORSI);
+            vec4 gnS = ssrMetal(wp, reflect(-V, gnNr), N, gl_FragCoord.xy, 0.0);
             float gnK = saturate(gnTot * gnFr);
             _finalColor.rgb = mix(_finalColor.rgb, gnS.rgb, gnK * gnS.a);
             _finalColor.rgb = mix(_finalColor.rgb, FogColor.rgb, gnK * (1.0 - gnS.a) * smoothstep(0.6, 0.9, uv1.y));
+            _finalColor.rgb += gnRp.z * RIAK_TERANG * (FogColor.rgb * 0.8 + 0.2);
         }
     }
 #endif
