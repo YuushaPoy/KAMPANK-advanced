@@ -60,6 +60,7 @@ uniform vec4 GameTimeOfDay;
 #define GENANGAN 1
 #define GENANGAN_AMBANG 0.55
 #define GENANGAN_KUAT 1.0
+#define SM_AWAN_ON 1
 #define SM_AWAN 0.85
 #define SNELL_MATAHARI 1
 #define SNELL_MATAHARI_UKURAN 0.05
@@ -1255,7 +1256,7 @@ void main() {
 #endif
     float nolight = (1.0 - uv1.x);
     shadow *= nolight;
-#if SM_AWAN > 0.0
+#if SM_AWAN_ON
     if (N.y > -0.5) {
         float awA = smoothstep(0.05, 0.3, wk) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - shadowRaw);
         if (awA > 0.001) {
