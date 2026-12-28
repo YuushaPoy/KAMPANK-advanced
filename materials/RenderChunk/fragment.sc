@@ -60,6 +60,7 @@ uniform vec4 GameTimeOfDay;
 #define GENANGAN 1
 #define GENANGAN_AMBANG 0.55
 #define GENANGAN_KUAT 1.0
+#define SM_AWAN 0.85
 #define SNELL_MATAHARI 1
 #define SNELL_MATAHARI_UKURAN 0.05
 #define SNELL_MATAHARI_KUAT 1.0
@@ -1247,12 +1248,22 @@ void main() {
     if (smSky > 0.0 && v_shadow.w > 0.0 && dot(wp, wp) < SM_JARAK * SM_JARAK) {
         vec3 smL3 = smLit(v_shadow, smN, normalize(v_sun));
         float smT = max(max(smL3.x, smL3.y), smL3.z);
-        smKol = mix(smKol, _finalColor.rgb * (smL3 / max(smT, 0.001)) * 0.5, saturate(smT * 3.0));
+        vec3 smCh = smL3 / max(smT, 0.001);
+        smKol = mix(smKol, _finalColor.rgb * smCh * 0.5, saturate(smT * 3.0) * saturate((max(smCh.x, max(smCh.y, smCh.z)) - min(smCh.x, min(smCh.y, smCh.z))) * 2.0));
         shadow = smGelap(smL3) * smSky * (1.0 - saturate((sqrt(dot(wp, wp)) - SM_JARAK * 0.6) / (SM_JARAK * 0.4)));
     }
 #endif
     float nolight = (1.0 - uv1.x);
     shadow *= nolight;
+#if SM_AWAN > 0.0
+    if (N.y > -0.5) {
+        float awA = smoothstep(0.05, 0.3, wk) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - shadowRaw);
+        if (awA > 0.001) {
+            float awD = (40.0) / sqrt(dot(wp.xz, wp.xz) + (40.0) * (40.0));
+            shadow *= 1.0 - awanBayang(wp.xz / (40.0), gl_FragCoord.xy) * smoothstep(0.0, 0.12, awD) * awA * SM_AWAN;
+        }
+    }
+#endif
     shadow *= (1.0-hujand)*(1.0-hujand)*(1.0-hujand)*(1.0-hujand)*(1.0-hujand);
 #if !SM_MALAM
     shadow *= (1.0-malamd)*(1.0-malamd)*(1.0-malamd)*(1.0-malamd)*(1.0-malamd);
