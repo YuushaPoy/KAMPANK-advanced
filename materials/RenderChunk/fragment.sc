@@ -63,7 +63,7 @@ uniform vec4 GameTimeOfDay;
 #define SM_AWAN_ON 1
 #define SM_AWAN 0.85
 #define SNELL_MATAHARI 1
-#define SNELL_MATAHARI_UKURAN 0.05
+#define SNELL_MATAHARI_UKURAN 0.09
 #define SNELL_MATAHARI_KUAT 1.0
 #define FOG_MATAHARI 1
 #define FOG_MATAHARI_POW 5.0
@@ -1990,12 +1990,14 @@ void main() {
 
 #if SNELL_MATAHARI
             {
-                float snD = dot(normalize(dA + vec3(wave * 0.03, 0.0, wave * 0.03)), normalize(sunGlowDir()));
-                float snDisc = smoothstep(cos(SNELL_MATAHARI_UKURAN * 1.7), cos(SNELL_MATAHARI_UKURAN), snD);
-                float snHalo = pow(saturate(snD), 48.0);
+                vec3 snS = (dot(v_sun, v_sun) > 0.25) ? normalize(v_sun) : normalize(sunGlowDir());
+                float snA = length(normalize(dA + vec3(wave * 0.03, 0.0, wave * 0.03)) - snS);
+                float snDisc = 1.0 - smoothstep(SNELL_MATAHARI_UKURAN * 0.6, SNELL_MATAHARI_UKURAN, snA);
+                float snHalo = exp(-snA * snA * 18.0);
                 vec3 snC = mix(vec3(1.0, 0.97, 0.85), vec3(1.0, 0.6, 0.2), saturate(sored * 2.0));
-                float snV = smoothstep(0.02, 0.15, dA.y) * smoothstep(0.1, 0.4, wk) * (1.0 - hujand);
-                langitS += snC * ((snDisc * 2.0 + snHalo * 0.5) * snV * SNELL_MATAHARI_KUAT * (1.0 - cMask * 0.85));
+                float snV = smoothstep(0.02, 0.15, dA.y) * snellDay * (1.0 - hujand);
+                langitS = mix(langitS, snC, saturate(snDisc * snV * SNELL_MATAHARI_KUAT * (1.0 - cMask * 0.6)));
+                langitS += snC * (snHalo * 0.6 * snV * SNELL_MATAHARI_KUAT);
             }
 #endif
 
