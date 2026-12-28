@@ -91,6 +91,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_TEBAL_LINTAS 0.06
 #define SSR_M_KONT 0.25
 #define SSR_M_CERMIN 0.0
+#define SSR_M_HUJAN 0.7
 #define SHEET_DBG 0
 #define NM_JARAK 20.0
 #define SSR_M_JARAK_PIX0 14.0
@@ -1364,7 +1365,7 @@ void main() {
     }
 #if SSR_METAL && !defined(SEASONS)
     {
-        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - smoothstep(SSR_M_JARAK_PIX0, SSR_M_JARAK_PIX1, length(wp)));
+        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * mix(1.0, SSR_M_HUJAN, hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - smoothstep(SSR_M_JARAK_PIX0, SSR_M_JARAK_PIX1, length(wp)));
         if (metalic && ssrAktif > 0.001) {
             vec3 NmS = N;
             if (sheetOn) {
@@ -1711,7 +1712,7 @@ void main() {
     }
 #if SSR_METAL && !defined(SEASONS)
     {
-        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * (1.0 - hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - smoothstep(SSR_M_JARAK_PIX0, SSR_M_JARAK_PIX1, length(wp)));
+        float ssrAktif = max(smoothstep(0.05, 0.3, wk), smoothstep(SSR_M_LAMPU0, SSR_M_LAMPU1, uv1.x)) * mix(1.0, SSR_M_HUJAN, hujand) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - smoothstep(SSR_M_JARAK_PIX0, SSR_M_JARAK_PIX1, length(wp)));
         if (metalic && ssrAktif > 0.001) {
             vec3 NmS = N;
             if (sheetOn) {
