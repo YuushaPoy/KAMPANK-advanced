@@ -543,9 +543,9 @@ vec4 ssrEval(vec3 o, vec3 R, float t) {
     return vec4(uv, r, c.w);
 }
 
-vec4 ssrIsi(vec2 uvL, float jit) {
+vec4 ssrIsi(vec2 uvL, float jit, float isiK) {
 #if SSR_M_ISI_ON
-    if (uvL.x < 0.0) {
+    if (uvL.x < 0.0 || isiK < 0.01) {
         return vec4_splat(0.0);
     }
     vec2 uvc = clamp(uvL, 0.002, 0.998);
@@ -554,7 +554,7 @@ vec4 ssrIsi(vec2 uvL, float jit) {
     vec3 c = texture2DLod(s_PrevScreenBuffer, uvc, 0.0).rgb;
     c += texture2DLod(s_PrevScreenBuffer, clamp(uvc + d, 0.002, 0.998), 0.0).rgb;
     c += texture2DLod(s_PrevScreenBuffer, clamp(uvc - d, 0.002, 0.998), 0.0).rgb;
-    return vec4(c * (1.0 / 3.0), SSR_M_ISI_KUAT);
+    return vec4(c * (1.0 / 3.0), SSR_M_ISI_KUAT * isiK);
 #else
     return vec4_splat(0.0);
 #endif
@@ -569,14 +569,15 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
     bool behindPrev = false;
     float wSPrev = 0.0;
     vec2 uvLast = vec2(-1.0, -1.0);
+    float isiK = 1.0 - smoothstep(-0.7, -0.3, N.y);
     for (int i = 0; i < SSR_M_LANGKAH; i++) {
         vec4 e = ssrEval(o, R, t);
         if (e.x < -0.5) {
-            return ssrIsi(uvLast, jit);
+            return ssrIsi(uvLast, jit, isiK);
         }
         vec2 uv = e.xy;
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-            return ssrIsi(uvLast, jit);
+            return ssrIsi(uvLast, jit, isiK);
         }
         uvLast = uv;
         float r = e.z;
@@ -630,7 +631,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
         tPrev = t;
         t *= SSR_M_RASIO;
     }
-    return ssrIsi(uvLast, jit);
+    return ssrIsi(uvLast, jit, isiK);
 }
 
 #endif
