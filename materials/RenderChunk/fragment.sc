@@ -77,6 +77,8 @@ uniform vec4 GameTimeOfDay;
 #define PANAS 1
 #define PANAS_GAIN 5.0
 #define PANAS_KUAT 0.85
+#define PANAS_ORANYE0 0.08
+#define PANAS_ORANYE1 0.22
 #define PANAS_AMP 0.006
 #define SSR_METAL 1
 #define SSR_K_LANGKAH 20
@@ -2183,6 +2185,7 @@ void main() {
 #if PANAS
     {
         float pnS = saturate((blm.r - blm.g - blm.b * 0.5) * PANAS_GAIN) * (1.0 - isudw) * (1.0 - hujand);
+        pnS *= smoothstep(PANAS_ORANYE0, PANAS_ORANYE1, (blm.g - blm.b) / max(blm.r, 0.01));
         if (pnS > 0.02) {
             float pnT = ViewPositionAndTime.w;
             vec2 pnO = vec2(sin(wp.y * 7.0 + wp.x * 2.3 + pnT * 3.1), cos(wp.y * 5.0 + wp.z * 2.9 - pnT * 2.4)) * (PANAS_AMP * pnS);
