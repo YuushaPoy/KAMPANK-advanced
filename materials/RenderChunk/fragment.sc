@@ -77,7 +77,7 @@ uniform vec4 GameTimeOfDay;
 #define DIR_JAUH_SIANG1 0.75
 #define SM_AWAN 0.85
 #define SNELL_MATAHARI 1
-#define SNELL_MATAHARI_UKURAN 0.09
+#define SNELL_MATAHARI_UKURAN 0.12
 #define SNELL_MATAHARI_KUAT 1.0
 #define SNELL_MATAHARI_REDAM 0.015
 #define FOG_MATAHARI 1
@@ -2119,9 +2119,10 @@ void main() {
 #if SNELL_MATAHARI
             {
                 vec3 snS = (dot(v_sun, v_sun) > 0.25) ? normalize(v_sun) : normalize(sunGlowDir());
-                float snA = length(normalize(dA + vec3(wave * 0.03, 0.0, wave * 0.03)) - snS);
-                float snDisc = 1.0 - smoothstep(SNELL_MATAHARI_UKURAN * 0.6, SNELL_MATAHARI_UKURAN, snA);
-                float snHalo = exp(-snA * snA * 18.0);
+                vec2 snP = (snS.y > 0.05) ? (snS.xz / snS.y) : vec2(100.0, 100.0);
+                float snA = length(cBase - snP);
+                float snDisc = 1.0 - smoothstep(SNELL_MATAHARI_UKURAN * 0.7, SNELL_MATAHARI_UKURAN, snA);
+                float snHalo = exp(-snA * snA * 6.0);
                 vec3 snC = mix(vec3(1.0, 0.97, 0.85), vec3(1.0, 0.6, 0.2), saturate(sored * 2.0));
                 float snV = smoothstep(0.02, 0.15, dA.y) * snellDay * (1.0 - hujand);
                 snSunAdd = snC * (snDisc * 1.6 + snHalo * 0.5) * snV * snellWin * SNELL_MATAHARI_KUAT * (1.0 - cMask * 0.6);
