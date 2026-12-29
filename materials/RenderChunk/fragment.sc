@@ -71,6 +71,8 @@ uniform vec4 GameTimeOfDay;
 #define BASAH_GELAP 0.22
 #define BASAH_SAT 0.15
 #define SM_AWAN_ON 1
+#define DIR_JAUH 1
+#define DIR_JAUH_KUAT 1.0
 #define SM_AWAN 0.85
 #define SNELL_MATAHARI 1
 #define SNELL_MATAHARI_UKURAN 0.09
@@ -652,6 +654,18 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
 }
 
 #endif
+
+float dirJauh(vec3 smN, vec3 wp, float smSky, vec3 vsun) {
+#if DIR_JAUH
+    vec3 dlL = (dot(vsun, vsun) > 0.25) ? normalize(vsun) : vec3(0.0, 1.0, 0.0);
+    float dlN = dot(smN, dlL);
+    float dlK = clamp(dlN / 0.15, 0.0, 1.0);
+    dlK = dlK * dlK * (3.0 - 2.0 * dlK);
+    return (1.0 - dlK) * smSky * smoothstep(SM_JARAK * 0.6, SM_JARAK, sqrt(dot(wp, wp))) * DIR_JAUH_KUAT;
+#else
+    return 0.0;
+#endif
+}
 
 float glowTeduh(vec3 wp, vec3 Ng, vec2 uv1, vec4 vsh, vec3 vsun) {
     float sh = 0.0;
@@ -1313,6 +1327,8 @@ void main() {
         smKol = mix(smKol, _finalColor.rgb * smCh * 0.5, saturate(smT * 3.0) * saturate((max(smCh.x, max(smCh.y, smCh.z)) - min(smCh.x, min(smCh.y, smCh.z))) * 2.0));
         shadow = smGelap(smL3) * smSky * (1.0 - saturate((sqrt(dot(wp, wp)) - SM_JARAK * 0.6) / (SM_JARAK * 0.4)));
     }
+    //dirlight jauh
+    shadow = max(shadow, dirJauh(smN, wp, smSky, v_sun));
 #endif
     float nolight = (1.0 - uv1.x);
     shadow *= nolight;
@@ -1726,6 +1742,8 @@ void main() {
     if (smSky > 0.0 && v_shadow.w > 0.0 && dot(wp, wp) < SM_JARAK * SM_JARAK) {
         shadow = smGelap(smLit(v_shadow, smN, normalize(v_sun))) * smSky * (1.0 - saturate((sqrt(dot(wp, wp)) - SM_JARAK * 0.6) / (SM_JARAK * 0.4)));
     }
+    //dirlight jauh
+    shadow = max(shadow, dirJauh(smN, wp, smSky, v_sun));
     #endif
 #endif
     shadow *= (1.0 - uv1.x);
