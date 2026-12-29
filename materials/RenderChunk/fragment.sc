@@ -65,8 +65,8 @@ uniform vec4 GameTimeOfDay;
 #define RIAK_ON 1
 #define RIAK_UKURAN 1.0
 #define RIAK_KECEPATAN 1.1
-#define RIAK_DISTORSI 0.8
-#define RIAK_TERANG 0.18
+#define RIAK_DISTORSI 1.6
+#define RIAK_TERANG 0.55
 #define BASAH_ON 1
 #define BASAH_GELAP 0.22
 #define BASAH_SAT 0.15
@@ -701,16 +701,16 @@ vec3 gnRiak(vec2 pxz, float tm) {
     vec2 c = floor(g);
     vec2 f = g - c;
     float h0 = klHash(vec3(c, 3.7));
-    vec2 ctr = vec2(0.3 + 0.4 * klHash(vec3(c, 11.1)), 0.3 + 0.4 * klHash(vec3(c, 23.9)));
+    vec2 ctr = vec2(0.4 + 0.2 * klHash(vec3(c, 11.1)), 0.4 + 0.2 * klHash(vec3(c, 23.9)));
     float life = fract(tm * RIAK_KECEPATAN + h0);
-    float act = step(0.35, klHash(vec3(c, 41.3)));
+    float act = step(0.15, klHash(vec3(c, 41.3)));
     vec2 dv = f - ctr;
     float d = length(dv);
-    float x = d - life * 0.3;
-    float env = exp(-x * x * 500.0) * (1.0 - life) * (1.0 - life) * act;
-    float dh = cos(x * 40.0) * env;
+    float x = d - life * 0.4;
+    float env = exp(-x * x * 180.0) * (1.0 - life) * act;
+    float dh = cos(x * 32.0) * env;
     vec2 dir = dv / max(d, 0.0001);
-    return vec3(dir * dh, env);
+    return vec3(dir * dh, env * (0.5 + 0.5 * cos(x * 32.0)));
 }
 
 vec3 sunGlowDir() {
@@ -1498,7 +1498,7 @@ void main() {
             float gnK = saturate(gnTot * gnFr);
             _finalColor.rgb = mix(_finalColor.rgb, gnS.rgb, gnK * gnS.a);
             _finalColor.rgb = mix(_finalColor.rgb, FogColor.rgb, gnK * (1.0 - gnS.a) * smoothstep(0.6, 0.9, uv1.y));
-            _finalColor.rgb += gnRp.z * RIAK_TERANG * (FogColor.rgb * 0.8 + 0.2);
+            _finalColor.rgb += gnRp.z * RIAK_TERANG * (FogColor.rgb * 0.6 + 0.4);
         }
     }
 #endif
