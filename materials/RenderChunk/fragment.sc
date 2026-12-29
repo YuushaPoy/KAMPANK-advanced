@@ -1546,6 +1546,7 @@ void main() {
     if (!(udw && nether && akhir)) {
         _finalColor.rgb += vec3(-0.2, -0.1, -0.05) * dudan * (1.0 - malamd);
 
+#if !GENANGAN || defined(SEASONS)
         if (hujand > 0.0) {
             float langitTerbuka = smoothstep(0.88, 0.94, uv1.y);
             float gn = genangan(p.xz) * langitTerbuka * hujand * step(0.5, N.y);
@@ -1553,6 +1554,7 @@ void main() {
             vec3 gnKilap = mix(gnBasah, FogColor.rgb * 1.2 + 0.1, fresnel(vec3_splat(0.15), NdotV));
             _finalColor.rgb = mix(_finalColor.rgb, gnKilap, gn);
         }
+#endif
     }
 
     if (!(akhir) && uv1.x > 0.688) {
