@@ -60,6 +60,8 @@ uniform vec4 GameTimeOfDay;
 #define GENANGAN 1
 #define GENANGAN_AMBANG 0.55
 #define GENANGAN_KUAT 1.0
+#define GENANGAN_DINDING 1.0
+#define GENANGAN_DINDING_TINGGI 0.4
 #define RIAK_ON 1
 #define RIAK_UKURAN 1.0
 #define RIAK_KECEPATAN 1.1
@@ -1470,6 +1472,12 @@ void main() {
         float gnW = 0.0;
 #if GENANGAN
         gnW = hujand * smoothstep(0.7, 0.95, uv1.y) * smoothstep(0.7, 0.95, N.y) * gnGenangan(p.xz) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (metalic ? 0.0 : 1.0);
+        float gnWd = hujand * smoothstep(0.7, 0.95, uv1.y) * (1.0 - smoothstep(0.15, 0.45, abs(N.y))) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * (metalic ? 0.0 : 1.0);
+        if (gnWd > 0.01) {
+            float gnWm = gnGenangan(p.xz + N.xz * 0.3);
+            float gnWh = 1.0 - smoothstep(0.0, GENANGAN_DINDING_TINGGI, fract(p.y));
+            _finalColor.rgb *= 1.0 - 0.3 * GENANGAN_DINDING * gnWd * gnWm * gnWh;
+        }
 #endif
         float glW = 0.0;
 #if GLOSI
