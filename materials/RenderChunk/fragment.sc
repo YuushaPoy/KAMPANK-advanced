@@ -73,6 +73,8 @@ uniform vec4 GameTimeOfDay;
 #define SM_AWAN_ON 1
 #define DIR_JAUH 1
 #define DIR_JAUH_GELAP 0.87
+#define DIR_JAUH_SIANG0 0.35
+#define DIR_JAUH_SIANG1 0.75
 #define SM_AWAN 0.85
 #define SNELL_MATAHARI 1
 #define SNELL_MATAHARI_UKURAN 0.09
@@ -1281,7 +1283,7 @@ void main() {
         vec3 dlS = vec3(v_sun.x, 0.0, v_sun.z);
         float dlM = length(dlS);
         dlS /= max(dlM, 0.0001);
-        float dlD = saturate(-dot(N, dlS)) * smoothstep(0.05, 0.3, dlM) * smoothstep(SM_JARAK * 0.6, SM_JARAK, length(wp));
+        float dlD = saturate(-dot(N, dlS)) * smoothstep(DIR_JAUH_SIANG0, DIR_JAUH_SIANG1, dlM) * smoothstep(SM_JARAK * 0.6, SM_JARAK, length(wp));
         _finalColor.xyz *= mix(1.0, DIR_JAUH_GELAP, dlD * (1.0 - pow(v_lightmapUV.x * 0.9, 4.7)) * (1.0 - goa) * (1.0 - hujand) * (1.0 - malamd) * (1.0 - duskW));
     }
 #endif
