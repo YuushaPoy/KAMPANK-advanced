@@ -79,6 +79,7 @@ uniform vec4 GameTimeOfDay;
 #define SNELL_MATAHARI 1
 #define SNELL_MATAHARI_UKURAN 0.09
 #define SNELL_MATAHARI_KUAT 1.0
+#define SNELL_MATAHARI_REDAM 0.015
 #define FOG_MATAHARI 1
 #define FOG_MATAHARI_POW 5.0
 #define FOG_MATAHARI_KUAT 0.35
@@ -86,6 +87,13 @@ uniform vec4 GameTimeOfDay;
 #define KILAU_KUAT 2.0
 #define KILAU_TAJAM 60.0
 #define KILAU_PADAT 0.14
+#define KILAU_END 1
+#define KILAU_END_PADAT 0.10
+#define KILAU_END_KUAT 1.6
+#define NB_KEDIP 0.14
+#define NB_KABUT_DENYUT 0.18
+#define END_RIM 1
+#define END_RIM_KUAT 0.8
 #define GLOSI 1
 #define GLOSI_KUAT 0.45
 #define PANAS 1
@@ -1530,6 +1538,17 @@ void main() {
     }
 #endif
 
+#if KILAU_END && !defined(SEASONS)
+    if (isakhir > 0.5 && int(oreTex.w * 255.0 + 0.5) == 248) {
+        vec3 keC = floor(p.xyz * 16.0 + N * 0.5);
+        float keH = klHash(keC);
+        if (keH > 1.0 - KILAU_END_PADAT) {
+            float keB = pow(0.5 + 0.5 * sin(ViewPositionAndTime.w * 2.2 + keH * 90.0), 10.0);
+            _finalColor.rgb += mix(vec3(0.75, 0.5, 1.0), vec3_splat(1.0), keB) * keB * KILAU_END_KUAT * (1.0 - saturate(lenWp / 48.0));
+        }
+    }
+#endif
+
 #if (0) == 1
     if (metalic) {
         _finalColor.rgb = vec3(1.0, 0.0, 1.0);
@@ -1635,7 +1654,9 @@ void main() {
 
         float nLight = smoothstep((0.15), (0.75), uv1.x);
         nCol *= mix(nGelap, 1.0, nLight);
-        float nPulse = 0.93 + 0.07 * sin(ViewPositionAndTime.w * 2.5 + wp.x * 0.6 + wp.z * 0.6);
+        float nPh = p.x * 0.45 + p.z * 0.35 + p.y * 0.5;
+        float nT = ViewPositionAndTime.w;
+        float nPulse = 1.0 + NB_KEDIP * (0.55 * sin(nT * 1.9 + nPh) + 0.3 * sin(nT * 4.3 + nPh * 1.7) + 0.15 * sin(nT * 9.1 + nPh * 2.3));
         nCol += nCahaya * pow(uv1.x, (7.0)) * (0.9) * nPulse * (1.0 - saturate(nCol));
         nCol = Tm(nCol) * (1.05) * nTerang;
 
@@ -1649,7 +1670,7 @@ void main() {
 #else
         vec3 nFogCol = mix(nFogDekat, fclr.rgb, smoothstep((0.7), 1.0, nDist));
 #endif
-        float nFog = (1.0 - exp(-lenKs * (0.045) * nFogD)) * (0.95);
+        float nFog = (1.0 - exp(-lenKs * (0.045) * nFogD * (1.0 + NB_KABUT_DENYUT * sin(ViewPositionAndTime.w * 0.5)))) * (0.95);
         _finalColor.rgb = mix(nCol, nFogCol, saturate(nFog));
 #else
         _finalColor.rgb *= vec3(1.5, 0.9, 0.0) * (1.0 - sored);
@@ -1683,6 +1704,10 @@ void main() {
 
         float drl = max(max(-N.x, -N.z), -N.y);
         ec *= mix(vec3_splat(0.95), vec3_splat(0.5), drl * (1.0 - v_lightmapUV.x));
+#if END_RIM
+        float erim = saturate(dot(N, normalize(vec3(-0.6040, 0.7660, -0.2198))));
+        ec += ec * vec3(0.5, 0.2, 1.0) * erim * END_RIM_KUAT * (1.0 - v_lightmapUV.x * 0.7);
+#endif
         _finalColor.rgb = mix(_finalColor.rgb, ec, endF);
     }
 
@@ -1881,6 +1906,7 @@ void main() {
     }
 
 #elif defined(TRANSPARENT)
+    vec3 snSunAdd = vec3_splat(0.0);
     bool banyu = (kolor.b > kolor.g || kolor.b > kolor.r);
 
     if (!(banyu)) {
@@ -2098,8 +2124,7 @@ void main() {
                 float snHalo = exp(-snA * snA * 18.0);
                 vec3 snC = mix(vec3(1.0, 0.97, 0.85), vec3(1.0, 0.6, 0.2), saturate(sored * 2.0));
                 float snV = smoothstep(0.02, 0.15, dA.y) * snellDay * (1.0 - hujand);
-                langitS = mix(langitS, snC, saturate(snDisc * snV * SNELL_MATAHARI_KUAT * (1.0 - cMask * 0.6)));
-                langitS += snC * (snHalo * 0.6 * snV * SNELL_MATAHARI_KUAT);
+                snSunAdd = snC * (snDisc * 1.6 + snHalo * 0.5) * snV * snellWin * SNELL_MATAHARI_KUAT * (1.0 - cMask * 0.6);
             }
 #endif
 
@@ -2230,6 +2255,7 @@ void main() {
         _finalColor.rgb = ssrPantul(_finalColor.rgb, wp, vec3_splat(0.0), 1.0, gl_FragCoord.xy);
         _finalColor.rgb = udwKabut(_finalColor.rgb, udwFogCol, lenWp);
     }
+    _finalColor.rgb += snSunAdd * exp(-lenWp * SNELL_MATAHARI_REDAM);
 #endif
 
     if ((0.0) > 1.5) {
