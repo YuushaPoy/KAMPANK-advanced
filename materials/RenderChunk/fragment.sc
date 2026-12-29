@@ -65,8 +65,8 @@ uniform vec4 GameTimeOfDay;
 #define RIAK_ON 1
 #define RIAK_UKURAN 1.0
 #define RIAK_KECEPATAN 1.1
-#define RIAK_DISTORSI 1.6
-#define RIAK_TERANG 0.55
+#define RIAK_DISTORSI 1.1
+#define RIAK_TERANG 0.35
 #define BASAH_ON 1
 #define BASAH_GELAP 0.22
 #define BASAH_SAT 0.15
@@ -703,7 +703,7 @@ vec3 gnRiak(vec2 pxz, float tm) {
     float h0 = klHash(vec3(c, 3.7));
     vec2 ctr = vec2(0.4 + 0.2 * klHash(vec3(c, 11.1)), 0.4 + 0.2 * klHash(vec3(c, 23.9)));
     float life = fract(tm * RIAK_KECEPATAN + h0);
-    float act = step(0.15, klHash(vec3(c, 41.3)));
+    float act = step(0.3, klHash(vec3(c, 41.3)));
     vec2 dv = f - ctr;
     float d = length(dv);
     float x = d - life * 0.4;
