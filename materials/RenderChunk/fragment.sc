@@ -65,6 +65,9 @@ uniform vec4 GameTimeOfDay;
 #define RIAK_KECEPATAN 1.1
 #define RIAK_DISTORSI 0.8
 #define RIAK_TERANG 0.18
+#define BASAH_ON 1
+#define BASAH_GELAP 0.22
+#define BASAH_SAT 0.15
 #define SM_AWAN_ON 1
 #define SM_AWAN 0.85
 #define SNELL_MATAHARI 1
@@ -1447,6 +1450,16 @@ void main() {
             vec4 ssrM = ssrMetal(wp, normalize(mix(reflect(-V, N), reflect(-V, NmS), SSR_M_NORMALMAP)), N, gl_FragCoord.xy, ssrRgh);
             _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(mix(frS.x * 1.3, 1.0, SSR_M_CERMIN) * saturate(metalAmt)) * ssrAktif);
         }
+    }
+#endif
+
+#if BASAH_ON && !defined(SEASONS)
+    {
+        int bsC = int(oreTex.w * 255.0 + 0.5);
+        float bsW = hujand * smoothstep(0.7, 0.95, uv1.y) * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir) * ((bsC == 252 || bsC == 253) ? 0.0 : 1.0) * (metalic ? 0.0 : 1.0);
+        float bsL = dot(_finalColor.rgb, vec3(0.299, 0.587, 0.114));
+        vec3 bsC2 = mix(vec3_splat(bsL), _finalColor.rgb, 1.0 + BASAH_SAT);
+        _finalColor.rgb = mix(_finalColor.rgb, bsC2 * (1.0 - BASAH_GELAP), bsW);
     }
 #endif
 
