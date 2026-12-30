@@ -81,6 +81,11 @@ uniform vec4 GameTimeOfDay;
 #define SNELL_MATAHARI_KUAT 1.0
 #define SNELL_MATAHARI_REDAM 0.015
 #define SNELL_DBG 0
+#define SUN_GLOW 1
+#define SUN_GLOW_KUAT 0.6
+#define SUN_GLOW_JARAK 0.02
+#define SUN_GLOW_BAYANGAN0 0.8
+#define SUN_GLOW_BAYANGAN1 1.0
 #define FOG_MATAHARI 1
 #define FOG_MATAHARI_POW 5.0
 #define FOG_MATAHARI_KUAT 0.35
@@ -786,6 +791,26 @@ vec3 sunGlowDir() {
     return vec3(c * l.x + sn * l.z, l.y, -sn * l.x + c * l.z);
 }
 
+vec3 applySunGlow(vec3 rd, vec3 sunDir, vec3 baseCol, vec3 glowColor, float sunsetFactor, float rainFactor, float amt) {
+    float hl = length(rd.xz);
+    float sunHz = length(sunDir.xz);
+    vec2 sunDirNormXZ = (sunHz > 0.0001) ? (sunDir.xz / sunHz) : vec2(1.0, 0.0);
+    float az = (hl > 0.0001) ? dot(rd.xz / hl, sunDirNormXZ) : 0.0;
+    float sunAmt = max(dot(rd, sunDir), 0.0);
+    float sAmt = max(sunAmt, 0.0001);
+    float s2 = sAmt * sAmt;
+    float s4 = s2 * s2;
+    float s16 = s4 * s4;
+    float s64 = s16 * s16 * s16 * s16;
+    float azPos = max(az * 0.5 + 0.5, 0.0001);
+    float band = exp(-abs(rd.y) * 6.0) * pow(azPos, 1.5) * sunsetFactor * (1.0 - rainFactor);
+    float glowWeight = band * 0.40 + s4 * 0.18 + s16 * 0.32 + s64 * 0.45;
+    float horFade = smoothstep(-0.20, 0.05, rd.y);
+    float finalGlow = glowWeight * horFade;
+    vec3 hasil = baseCol * (1.0 - clamp(glowWeight * 0.70, 0.0, 0.50) * horFade) + glowColor * finalGlow;
+    return mix(baseCol, hasil, amt);
+}
+
 float glowFactor(float lenK, float skyL, float wkS, float malamS, float teduhS) {
     float fade = 1.0 - smoothstep(0.6, 1.0, lenK / FogAndDistanceControl.z);
     float naungan = 1.0 - smoothstep((0.55), (0.90), skyL);
@@ -1321,7 +1346,7 @@ void main() {
     float soreHujan = (1.0 - smoothstep(0.0, 0.35, hujand)) * smoothstep(0.05, 0.2, max(fclr.r, max(fclr.g, fclr.b)) - min(fclr.r, min(fclr.g, fclr.b)));
     float soreWin = smoothstep((0.35), (0.9), 4.0 * wk * (1.0 - wk)) * soreHujan;
     vec4 fogS = mix(v_fog, vec4((vec3(1.0, 0.82, 0.3)), v_fog.a), duskW * (0.75) * soreWin);
-#if FOG_MATAHARI
+#if FOG_MATAHARI && !SUN_GLOW
     {
         float fgG = pow(saturate(dot(normalize(wp), specS)), FOG_MATAHARI_POW) * specGate;
         float fgGate = (1.0 - hujand) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - isudw) * smoothstep(0.1, 0.4, wk);
@@ -2332,6 +2357,18 @@ void main() {
 #if SNELL_DBG
     _finalColor.rgb = mix(_finalColor.rgb, snDbg, snDbgOn);
 #endif
+#endif
+
+#if SUN_GLOW
+    {
+        //glow matahari
+        float sgDay = specGate * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
+        float sgBayang = smoothstep(SUN_GLOW_BAYANGAN0 - 0.15, SUN_GLOW_BAYANGAN1, uv1.y);
+        float sgJarak = 1.0 - exp(-length(wp) * SUN_GLOW_JARAK);
+        float sgAmt = saturate(sgDay * sgBayang * sgJarak * SUN_GLOW_KUAT * (1.0 - hujand));
+        vec3 sgCol = mix(vec3(1.0, 0.95, 0.85), vec3(1.0, 0.55, 0.2), duskW);
+        _finalColor.rgb = applySunGlow(normalize(wp), specS, _finalColor.rgb, sgCol, duskW, hujand, sgAmt);
+    }
 #endif
 
     if ((0.0) > 1.5) {
