@@ -96,6 +96,8 @@ uniform vec4 GameTimeOfDay;
 #define KILAU_END_KUAT 1.6
 #define NB_KEDIP 0.14
 #define NB_KABUT_DENYUT 0.18
+#define NB_LAMPU_KECIL 1
+#define NB_LAMPU_BATAS 0.3
 #define END_RIM 1
 #define END_RIM_KUAT 0.8
 #define GLOSI 1
@@ -1640,6 +1642,14 @@ void main() {
 
     if (nbNW > 0.001) {
         vec3 nBefore = _finalColor.rgb;
+        float nUx = uv1.x;
+#if NB_LAMPU_KECIL
+        //lampu kecil
+        nUx = saturate((uv1.x - NB_LAMPU_BATAS) / (1.0 - NB_LAMPU_BATAS));
+        vec3 nLm0 = texture2D(s_LightMapTexture, vec2(lightFalloff(uv1.x), uv1.y)).rgb;
+        vec3 nLm1 = texture2D(s_LightMapTexture, vec2(lightFalloff(nUx), uv1.y)).rgb;
+        _finalColor.rgb *= min(nLm1 / max(nLm0, vec3_splat(0.02)), vec3_splat(1.0));
+#endif
 #if (1)
 #if (1)
         vec3 nTint = nbMix3((vec3(1.35, 0.55, 0.45)), (vec3(1.28, 0.58, 0.52)), (vec3(0.78, 1.00, 1.08)), (vec3(0.72, 0.96, 1.08)), (vec3(0.98, 0.95, 1.02)), nbG, nbGB);
@@ -1663,12 +1673,12 @@ void main() {
         vec3 nCol = mix(vec3_splat(nL) * nTint, _finalColor.rgb * nTint, nSat);
         nCol = mix(nCol, _finalColor.rgb, smoothstep(0.8, 1.0, uv1.x) * (0.6));
 
-        float nLight = smoothstep((0.15), (0.75), uv1.x);
+        float nLight = smoothstep((0.15), (0.75), nUx);
         nCol *= mix(nGelap, 1.0, nLight);
         float nPh = p.x * 0.45 + p.z * 0.35 + p.y * 0.5;
         float nT = ViewPositionAndTime.w;
         float nPulse = 1.0 + NB_KEDIP * (0.55 * sin(nT * 1.9 + nPh) + 0.3 * sin(nT * 4.3 + nPh * 1.7) + 0.15 * sin(nT * 9.1 + nPh * 2.3));
-        nCol += nCahaya * pow(uv1.x, (7.0)) * (0.9) * nPulse * (1.0 - saturate(nCol));
+        nCol += nCahaya * pow(nUx, (7.0)) * (0.9) * nPulse * (1.0 - saturate(nCol));
         nCol = Tm(nCol) * (1.05) * nTerang;
 
         float nDist = lenKs / max(fctl.z, 1.0);
