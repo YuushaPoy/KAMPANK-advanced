@@ -119,8 +119,11 @@ uniform vec4 GameTimeOfDay;
 #define BLOOM_JARAK 80.0
 #define BLOOM_R 0.07
 #define BLOOM_KUAT 2.2
-#define SSR_M_LANGKAH 8
-#define SSR_M_RASIO 1.44
+#define SSR_M_LANGKAH 9
+#define SSR_M_RASIO 1.55
+#define SSR_M_T0 0.22
+#define SSR_M_DEKAT_N 3
+#define SSR_M_RASIO_DEKAT 1.3
 #define SSR_M_REFINE 2
 #define SSR_M_BURAM_N 4
 #define SSR_M_JAUH0 14.0
@@ -144,7 +147,6 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_ISI_ON 1
 #define SSR_M_ISI_KUAT 0.55
 #define SSR_M_ISI_BURAM 0.03
-#define SSR_M_ISI_DINDING 1.4
 #define SSR_M_KASAR_TURUNAN 0.35
 #define SSR_M_REKURSIF 0.75
 #define SSR_M_LAMPU0 0.4
@@ -598,14 +600,13 @@ vec4 ssrIsi(vec2 uvL, float jit, float isiK) {
 vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
     vec3 camDelta = CameraPosition.xyz - LastCameraPosition.xyz;
     float jit = fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
-    float t = 0.35 * (0.9 + 0.2 * jit);
+    float t = SSR_M_T0 * (0.9 + 0.2 * jit);
     vec3 o = wp + N * 0.03 + camDelta;
     float tPrev = t;
     bool behindPrev = false;
     float wSPrev = 0.0;
     vec2 uvLast = vec2(-1.0, -1.0);
     float isiK = 1.0 - smoothstep(-0.7, -0.3, N.y);
-    isiK = max(isiK, (1.0 - smoothstep(0.2, 0.5, abs(N.y))) * smoothstep(0.01, -0.04, R.y) * SSR_M_ISI_DINDING);
     for (int i = 0; i < SSR_M_LANGKAH; i++) {
         vec4 e = ssrEval(o, R, t);
         if (e.x < -0.5) {
@@ -666,7 +667,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
         behindPrev = behind;
         wSPrev = wS;
         tPrev = t;
-        t *= SSR_M_RASIO;
+        t *= (i < SSR_M_DEKAT_N) ? SSR_M_RASIO_DEKAT : SSR_M_RASIO;
     }
     return ssrIsi(uvLast, jit, isiK);
 }
