@@ -80,6 +80,7 @@ uniform vec4 GameTimeOfDay;
 #define SNELL_MATAHARI_UKURAN 0.12
 #define SNELL_MATAHARI_KUAT 1.0
 #define SNELL_MATAHARI_REDAM 0.015
+#define SNELL_DBG 1
 #define FOG_MATAHARI 1
 #define FOG_MATAHARI_POW 5.0
 #define FOG_MATAHARI_KUAT 0.35
@@ -1907,6 +1908,8 @@ void main() {
 
 #elif defined(TRANSPARENT)
     vec3 snSunAdd = vec3_splat(0.0);
+    vec3 snDbg = vec3_splat(0.0);
+    float snDbgOn = 0.0;
     bool banyu = (kolor.b > kolor.g || kolor.b > kolor.r);
 
     if (!(banyu)) {
@@ -2125,6 +2128,8 @@ void main() {
                 float snHalo = exp(-snA * snA * 6.0);
                 vec3 snC = mix(vec3(1.0, 0.97, 0.85), vec3(1.0, 0.6, 0.2), saturate(sored * 2.0));
                 float snV = smoothstep(0.02, 0.15, dA.y) * snellDay * (1.0 - hujand);
+                snDbg = vec3(snDisc, saturate(snS.y), snellDay);
+                snDbgOn = snellWin;
                 snSunAdd = snC * (snDisc * 1.6 + snHalo * 0.5) * snV * snellWin * SNELL_MATAHARI_KUAT * (1.0 - cMask * 0.6);
             }
 #endif
@@ -2257,6 +2262,9 @@ void main() {
         _finalColor.rgb = udwKabut(_finalColor.rgb, udwFogCol, lenWp);
     }
     _finalColor.rgb += snSunAdd * exp(-lenWp * SNELL_MATAHARI_REDAM);
+#if SNELL_DBG
+    _finalColor.rgb = mix(_finalColor.rgb, snDbg, snDbgOn);
+#endif
 #endif
 
     if ((0.0) > 1.5) {
