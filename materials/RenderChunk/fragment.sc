@@ -80,7 +80,7 @@ uniform vec4 GameTimeOfDay;
 #define SNELL_MATAHARI_UKURAN 0.12
 #define SNELL_MATAHARI_KUAT 1.0
 #define SNELL_MATAHARI_REDAM 0.015
-#define SNELL_DBG 1
+#define SNELL_DBG 0
 #define FOG_MATAHARI 1
 #define FOG_MATAHARI_POW 5.0
 #define FOG_MATAHARI_KUAT 0.35
@@ -2127,7 +2127,7 @@ void main() {
                 float snDisc = 1.0 - smoothstep(SNELL_MATAHARI_UKURAN * 0.7, SNELL_MATAHARI_UKURAN, snA);
                 float snHalo = exp(-snA * snA * 6.0);
                 vec3 snC = mix(vec3(1.0, 0.97, 0.85), vec3(1.0, 0.6, 0.2), saturate(sored * 2.0));
-                float snV = smoothstep(0.02, 0.15, dA.y) * snellDay * (1.0 - hujand);
+                float snV = smoothstep(0.02, 0.15, dA.y) * snellDay;
                 snDbg = vec3(snDisc, saturate(snS.y), snellDay);
                 snDbgOn = snellWin;
                 snSunAdd = snC * (snDisc * 1.6 + snHalo * 0.5) * snV * snellWin * SNELL_MATAHARI_KUAT * (1.0 - cMask * 0.6);
