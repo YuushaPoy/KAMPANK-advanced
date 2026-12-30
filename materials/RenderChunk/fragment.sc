@@ -84,6 +84,9 @@ uniform vec4 GameTimeOfDay;
 #define FOG_MATAHARI 1
 #define FOG_MATAHARI_POW 5.0
 #define FOG_MATAHARI_KUAT 0.35
+#define UDW_MATAHARI 1
+#define UDW_MATAHARI_POW 4.0
+#define UDW_MATAHARI_KUAT 0.45
 #define KILAU 1
 #define KILAU_KUAT 2.0
 #define KILAU_TAJAM 60.0
@@ -1274,6 +1277,13 @@ void main() {
         float fgG = pow(saturate(dot(normalize(wp), specS)), FOG_MATAHARI_POW) * specGate;
         float fgGate = (1.0 - hujand) * (1.0 - isnether) * (1.0 - isakhir) * (1.0 - isudw) * smoothstep(0.1, 0.4, wk);
         fogS.rgb += mix(vec3(1.0, 0.95, 0.8), vec3(1.0, 0.6, 0.25), duskW) * (fgG * fgGate * FOG_MATAHARI_KUAT);
+    }
+#endif
+#if UDW_MATAHARI
+    //kabut matahari air
+    if (udw) {
+        float ugG = pow(saturate(dot(normalize(wp), specS)), UDW_MATAHARI_POW) * specGate * udwDay;
+        udwFogCol += vec3(0.35, 0.85, 0.8) * ugG * UDW_MATAHARI_KUAT;
     }
 #endif
 
