@@ -77,7 +77,7 @@ uniform vec4 GameTimeOfDay;
 #define DIR_JAUH_SIANG1 0.75
 #define SM_AWAN 0.85
 #define SNELL_MATAHARI 1
-#define SNELL_MATAHARI_UKURAN 0.12
+#define SNELL_MATAHARI_UKURAN 0.055
 #define SNELL_MATAHARI_KUAT 1.0
 #define SNELL_MATAHARI_REDAM 0.015
 #define SNELL_DBG 0
@@ -2125,7 +2125,7 @@ void main() {
                 vec2 snP = (snS.y > 0.05) ? (snS.xz / snS.y) : vec2(100.0, 100.0);
                 float snA = length(cBase - snP);
                 float snDisc = 1.0 - smoothstep(SNELL_MATAHARI_UKURAN * 0.7, SNELL_MATAHARI_UKURAN, snA);
-                float snHalo = exp(-snA * snA * 6.0);
+                float snHalo = exp(-snA * snA * 16.0);
                 vec3 snC = mix(vec3(1.0, 0.97, 0.85), vec3(1.0, 0.6, 0.2), saturate(sored * 2.0));
                 float snV = smoothstep(0.02, 0.15, dA.y) * snellDay;
                 snDbg = vec3(snDisc, saturate(snS.y), snellDay);
