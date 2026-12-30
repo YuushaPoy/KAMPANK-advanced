@@ -134,7 +134,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_LANTAI 1
 #define SSR_M_LANTAI_MIN 0.02
 #define SSR_M_LANTAI_TEBAL 0.08
-#define SSR_M_LANTAI_JARAK 6.0
+#define SSR_M_LANTAI_JARAK 30.0
 #define SSR_M_REFINE 2
 #define SSR_M_BURAM_N 4
 #define SSR_M_JAUH0 14.0
@@ -608,16 +608,28 @@ vec4 ssrIsi(vec2 uvL, float jit, float isiK) {
 #endif
 }
 
-vec4 ssrLantai(vec3 o, vec3 R, float tP, float jit, float rgh) {
+vec4 ssrLantai(vec3 o, vec3 R, vec3 N, float tP, float hB, float jit, float rgh) {
     vec4 e = ssrEval(o, R, tP);
-    vec2 uv = e.xy;
-    if (e.x < -0.5 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || abs(e.z - 1.0) > SSR_M_LANTAI_TEBAL) {
+    bool onUv = e.x > -0.5 && e.x >= 0.0 && e.x <= 1.0 && e.y >= 0.0 && e.y <= 1.0;
+    if (onUv && abs(e.z - 1.0) > SSR_M_LANTAI_TEBAL) {
         return vec4_splat(-1.0);
     }
-    vec2 em = min(uv, 1.0 - uv);
-    float edge = smoothstep(0.0, 0.08, min(em.x, em.y));
+    vec2 em = min(e.xy, 1.0 - e.xy);
+    float edge = onUv ? smoothstep(0.0, 0.08, min(em.x, em.y)) : 0.0;
+    vec2 uv = e.xy;
+    if (edge < 0.999) {
+        vec4 ef = ssrEval(o - vec3(0.0, hB, 0.0) + N * 0.4, vec3_splat(0.0), 0.0);
+        if (ef.x < 0.0 || ef.x > 1.0 || ef.y < 0.0 || ef.y > 1.0 || abs(ef.z - 1.0) > SSR_M_LANTAI_TEBAL * 1.5) {
+            if (!onUv) {
+                return vec4_splat(-1.0);
+            }
+            edge = 1.0;
+        } else {
+            uv = onUv ? mix(ef.xy, e.xy, edge) : ef.xy;
+        }
+    }
     float bKali = mix(1.0, SSR_M_KASAR_KALI, rgh);
-    float bRad = min((SSR_M_BURAM0 + SSR_M_BURAM1 * tP) * bKali, SSR_M_BURAM_MAX * bKali);
+    float bRad = min((SSR_M_BURAM0 + SSR_M_BURAM1 * min(tP, 6.0)) * bKali, SSR_M_BURAM_MAX * bKali);
     float bAng = jit * 6.2831853;
     vec3 bSum = texture2DLod(s_PrevScreenBuffer, uv, 0.0).rgb;
     float bW = 1.0;
@@ -629,7 +641,7 @@ vec4 ssrLantai(vec3 o, vec3 R, float tP, float jit, float rgh) {
         bSum += texture2DLod(s_PrevScreenBuffer, bUv, 0.0).rgb * bK;
         bW += bK;
     }
-    return vec4(bSum / bW, edge);
+    return vec4(bSum / bW, 1.0);
 }
 
 vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh, float hB) {
@@ -648,7 +660,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh, float hB) {
     if (hB > 0.0 && abs(N.y) < 0.5 && R.y < -SSR_M_LANTAI_MIN) {
         tP = hB / (-R.y);
         if (tP < SSR_M_LANTAI_JARAK) {
-            pl = ssrLantai(o, R, tP, jit, rgh);
+            pl = ssrLantai(o, R, N, tP, hB, jit, rgh);
         }
         if (pl.x < -0.5) {
             tP = -1.0;
@@ -661,11 +673,11 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh, float hB) {
         }
         vec4 e = ssrEval(o, R, t);
         if (e.x < -0.5) {
-            return ssrIsi(uvLast, jit, isiK);
+            return (tP > 0.0) ? pl : ssrIsi(uvLast, jit, isiK);
         }
         vec2 uv = e.xy;
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-            return ssrIsi(uvLast, jit, isiK);
+            return (tP > 0.0) ? pl : ssrIsi(uvLast, jit, isiK);
         }
         uvLast = uv;
         float r = e.z;
@@ -720,7 +732,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh, float hB) {
         tPrev = t;
         t *= (i < SSR_M_DEKAT_N) ? SSR_M_RASIO_DEKAT : SSR_M_RASIO;
     }
-    return ssrIsi(uvLast, jit, isiK);
+    return (tP > 0.0) ? pl : ssrIsi(uvLast, jit, isiK);
 }
 
 #endif
