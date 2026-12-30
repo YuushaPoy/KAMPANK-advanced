@@ -84,6 +84,8 @@ uniform vec4 GameTimeOfDay;
 #define SUN_GLOW 1
 #define SUN_GLOW_KUAT 0.6
 #define SUN_GLOW_JARAK 0.02
+#define SUN_GLOW_FOG 0.55
+#define SUN_GLOW_SAT 0.85
 #define SUN_GLOW_BAYANGAN0 0.8
 #define SUN_GLOW_BAYANGAN1 1.0
 #define FOG_MATAHARI 1
@@ -2367,6 +2369,9 @@ void main() {
         float sgJarak = 1.0 - exp(-length(wp) * SUN_GLOW_JARAK);
         float sgAmt = saturate(sgDay * sgBayang * sgJarak * SUN_GLOW_KUAT * (1.0 - hujand));
         vec3 sgCol = mix(vec3(1.0, 0.95, 0.85), vec3(1.0, 0.55, 0.2), duskW);
+        vec3 sgFog = fogS.rgb / max(max(fogS.r, max(fogS.g, fogS.b)), 0.05);
+        sgCol *= mix(vec3_splat(1.0), sgFog, SUN_GLOW_FOG);
+        sgCol = mix(vec3_splat(dot(sgCol, vec3(0.299, 0.587, 0.114))), sgCol, SUN_GLOW_SAT);
         _finalColor.rgb = applySunGlow(normalize(wp), specS, _finalColor.rgb, sgCol, duskW, hujand, sgAmt);
     }
 #endif
