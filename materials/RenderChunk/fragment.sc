@@ -144,6 +144,7 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_ISI_ON 1
 #define SSR_M_ISI_KUAT 0.55
 #define SSR_M_ISI_BURAM 0.03
+#define SSR_M_ISI_DINDING 1.4
 #define SSR_M_KASAR_TURUNAN 0.35
 #define SSR_M_REKURSIF 0.75
 #define SSR_M_LAMPU0 0.4
@@ -604,6 +605,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
     float wSPrev = 0.0;
     vec2 uvLast = vec2(-1.0, -1.0);
     float isiK = 1.0 - smoothstep(-0.7, -0.3, N.y);
+    isiK = max(isiK, (1.0 - smoothstep(0.2, 0.5, abs(N.y))) * smoothstep(0.01, -0.04, R.y) * SSR_M_ISI_DINDING);
     for (int i = 0; i < SSR_M_LANGKAH; i++) {
         vec4 e = ssrEval(o, R, t);
         if (e.x < -0.5) {
