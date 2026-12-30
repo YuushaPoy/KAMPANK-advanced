@@ -3,6 +3,12 @@ $input v_color0, v_texcoord0, v_worldPos, fclr, p, waktu
 #include <bgfx_shader.sh>
 
 uniform vec4 FogAndDistanceControl;
+uniform vec4 GameTimeOfDay;
+
+#define SUN_GLOW_LANGIT 1
+#define SUN_GLOW_LANGIT_KUAT 1.0
+#define SUN_GLOW_FOG 0.55
+#define SUN_GLOW_SAT 0.85
 
 float hash(vec2 q) {
     return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
@@ -26,6 +32,34 @@ float nbJarak(vec3 c, vec3 r) {
 
 vec3 nbMix3(vec3 a, vec3 b, vec3 c, vec3 d, vec3 e, vec4 w, float wb) {
     return a * w.x + b * w.y + c * w.z + d * w.w + e * wb;
+}
+
+vec3 sunGlowDir() {
+    float a = 6.283185 * (floor(fract(GameTimeOfDay.x) * 720.0 + 0.001) / 720.0);
+    vec3 l = vec3(-sin(a), cos(a), 0.0);
+    float c = cos(0.7853982);
+    float sn = sin(0.7853982);
+    return vec3(c * l.x + sn * l.z, l.y, -sn * l.x + c * l.z);
+}
+
+vec3 applySunGlow(vec3 rd, vec3 sunDir, vec3 baseCol, vec3 glowColor, float sunsetFactor, float rainFactor, float amt) {
+    float hl = length(rd.xz);
+    float sunHz = length(sunDir.xz);
+    vec2 sunDirNormXZ = (sunHz > 0.0001) ? (sunDir.xz / sunHz) : vec2(1.0, 0.0);
+    float az = (hl > 0.0001) ? dot(rd.xz / hl, sunDirNormXZ) : 0.0;
+    float sunAmt = max(dot(rd, sunDir), 0.0);
+    float sAmt = max(sunAmt, 0.0001);
+    float s2 = sAmt * sAmt;
+    float s4 = s2 * s2;
+    float s16 = s4 * s4;
+    float s64 = s16 * s16 * s16 * s16;
+    float azPos = max(az * 0.5 + 0.5, 0.0001);
+    float band = exp(-abs(rd.y) * 6.0) * pow(azPos, 1.5) * sunsetFactor * (1.0 - rainFactor);
+    float glowWeight = band * 0.40 + s4 * 0.18 + s16 * 0.32 + s64 * 0.45;
+    float horFade = smoothstep(-0.20, 0.05, rd.y);
+    float finalGlow = glowWeight * horFade;
+    vec3 hasil = baseCol * (1.0 - clamp(glowWeight * 0.70, 0.0, 0.50) * horFade) + glowColor * finalGlow;
+    return mix(baseCol, hasil, amt);
 }
 
 void main() {
@@ -81,6 +115,19 @@ void main() {
     }
     float awanMask = shd * smoothstep(0.0, 0.12, d.y) * (1.0 - rS) * (1.0 - nS);
     diffuse.rgb = mix(diffuse.rgb, vec3_splat(1.0), awanMask);
+
+#if SUN_GLOW_LANGIT
+    {
+        //glow matahari
+        vec3 sgS = normalize(sunGlowDir());
+        float sgAmt = smoothstep(-0.05, 0.05, sgS.y) * (1.0 - nS) * SUN_GLOW_LANGIT_KUAT;
+        vec3 sgCol = mix(vec3(1.0, 0.95, 0.85), vec3(1.0, 0.55, 0.2), duS);
+        vec3 sgFog = fclr.rgb / max(max(fclr.r, max(fclr.g, fclr.b)), 0.05);
+        sgCol *= mix(vec3_splat(1.0), sgFog, SUN_GLOW_FOG);
+        sgCol = mix(vec3_splat(dot(sgCol, vec3(0.299, 0.587, 0.114))), sgCol, SUN_GLOW_SAT);
+        diffuse.rgb = applySunGlow(d, sgS, diffuse.rgb, sgCol, duS, rS, saturate(sgAmt));
+    }
+#endif
 
     bool nether = (fclr.r > fclr.b && fclr.r < 0.5 && fclr.b < 0.2 && fclr.g < fclr.r * (0.4));
 
