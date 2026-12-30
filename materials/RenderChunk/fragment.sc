@@ -82,8 +82,9 @@ uniform vec4 GameTimeOfDay;
 #define SNELL_MATAHARI_REDAM 0.015
 #define SNELL_DBG 0
 #define SUN_GLOW 1
-#define SUN_GLOW_KUAT 0.6
-#define SUN_GLOW_JARAK 0.02
+#define SUN_GLOW_KUAT 1.4
+#define SUN_GLOW_JARAK 0.03
+#define SUN_GLOW_DEKAT 0.4
 #define SUN_GLOW_FOG 0.55
 #define SUN_GLOW_SAT 0.85
 #define SUN_GLOW_BAYANGAN0 0.8
@@ -2378,7 +2379,7 @@ void main() {
         //glow matahari
         float sgDay = specGate * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
         float sgBayang = smoothstep(SUN_GLOW_BAYANGAN0 - 0.15, SUN_GLOW_BAYANGAN1, uv1.y);
-        float sgJarak = 1.0 - exp(-length(wp) * SUN_GLOW_JARAK);
+        float sgJarak = mix(SUN_GLOW_DEKAT, 1.0, 1.0 - exp(-length(wp) * SUN_GLOW_JARAK));
         float sgAmt = saturate(sgDay * sgBayang * sgJarak * SUN_GLOW_KUAT * (1.0 - hujand));
         vec3 sgCol = mix(vec3(1.0, 0.95, 0.85), vec3(1.0, 0.55, 0.2), duskW);
         vec3 sgFog = fogS.rgb / max(max(fogS.r, max(fogS.g, fogS.b)), 0.05);
