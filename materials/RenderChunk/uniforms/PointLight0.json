@@ -1,0 +1,11 @@
+{
+    "name": "PointLight0",
+    "type": "vec4",
+    "count": 1,
+    "default": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+    ]
+}

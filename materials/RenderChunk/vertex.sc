@@ -8,6 +8,7 @@ $output v_clipPosition, v_color0, v_ditheringAndMaskTinting, v_fog, v_lightmapUV
 #include <bgfx_shader.sh>
 #include <MinecraftRenderer.Materials/TAAUtil.dragonh>
 #include <ShadowMapVS.sh>
+#include <PointLight.sh>
 
 uniform vec4 RenderChunkFogAlpha;
 uniform vec4 FogAndDistanceControl;
@@ -185,5 +186,14 @@ bool smCast = false;
 #endif
     }
 #endif
+#endif
+#if PL_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+    if (PointShadowPass.x > 0.5) {
+        //pass bayangan point light
+        gl_Position = plClip(worldPos);
+#if defined(ALPHA_TEST) && !PL_ALPHA
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#endif
+    }
 #endif
 }

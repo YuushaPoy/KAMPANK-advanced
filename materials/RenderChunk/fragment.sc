@@ -3,6 +3,7 @@ $input v_clipPosition, v_worldPosition, v_color0, v_ditheringAndMaskTinting, v_f
 #include <bgfx_shader.sh>
 #include <MinecraftRenderer.Materials/DitherUtil.dragonh>
 #include <ShadowMapFS.sh>
+#include <PointLight.sh>
 
 uniform vec4 FogColor;
 uniform vec4 FogAndDistanceControl;
@@ -194,6 +195,53 @@ uniform vec4 CameraPosition;
 uniform vec4 LastCameraPosition;
 SAMPLER2D_AUTOREG(s_PrevDataBuffer);
 uniform vec4 DataPass;
+#endif
+#if PL_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+SAMPLER2D_HIGHP_AUTOREG(s_PointShadow, 0);
+
+//x = kekuatan menurut jarak, y = terlihat lampu (0 tertutup / membelakangi)
+vec2 plHitung(vec4 L, float li, vec3 wp, vec3 Nn) {
+    vec2 r = vec2(0.0, 1.0);
+    if (L.w > 0.5) {
+        vec3 d = wp - L.xyz;
+        float dist = length(d);
+        float att = saturate(1.0 - dist / L.w);
+        if (att > 0.0) {
+            vec3 dd = (wp + Nn * PL_NORMAL) - L.xyz;
+            vec3 ad = abs(dd);
+            float f = 5.0;
+            if (ad.x >= ad.y && ad.x >= ad.z) {
+                f = (dd.x > 0.0) ? 0.0 : 1.0;
+            } else if (ad.y >= ad.z) {
+                f = (dd.y > 0.0) ? 2.0 : 3.0;
+            } else {
+                f = (dd.z > 0.0) ? 4.0 : 5.0;
+            }
+            vec3 q = plFace(f, dd);
+            float vis = 1.0;
+            if (q.z > PL_NEAR) {
+                vec2 s = q.xy / q.z * 0.5 + 0.5;
+                float row = li * 2.0 + floor(f / 3.0);
+                float col = f - 3.0 * floor(f / 3.0);
+                float tepi = 1.0 / PL_RES;
+                float sum = 0.0;
+                float zr = q.z - PL_BIAS - q.z * PL_BIAS_D;
+                for (int k = 0; k < 4; ++k) {
+                    vec2 o = vec2((k < 2) ? -0.5 : 0.5, (k == 0 || k == 2) ? -0.5 : 0.5) * tepi;
+                    vec2 sk = clamp(s + o, vec2_splat(0.5 * tepi), vec2_splat(1.0 - 0.5 * tepi));
+                    float dep = texture2DLod(s_PointShadow, vec2((col + sk.x) / 3.0, (row + sk.y) / 4.0), 0.0).x;
+                    float zs = (dep > 0.9999) ? 1000.0 : plLinear(dep, L.w);
+                    sum += step(zr, zs);
+                }
+                vis = sum * 0.25;
+            }
+            vec3 ld = normalize(-d);
+            float hadap = smoothstep(0.0, 0.3, dot(Nn, ld));
+            r = vec2(att, vis * hadap);
+        }
+    }
+    return r;
+}
 #endif
 #if defined(SEASONS)
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -969,6 +1017,18 @@ void main() {
 #endif
 #endif
 
+#if PL_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+    if (PointShadowPass.x > 0.5) {
+    #if defined(ALPHA_TEST)
+        if (texture2D(s_MatTexture, v_texcoord0).a < 0.5) {
+            discard;
+        }
+    #endif
+        gl_FragColor = vec4_splat(0.0);
+        return;
+    }
+#endif
+
     //sheet
     vec2 uvS = v_texcoord0;
     bool sheetOn = false;
@@ -1137,6 +1197,20 @@ void main() {
     }
 
 #if BLOOM_DATA && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+    if (DataPass.x > 1.5) {
+    #if PL_AKTIF
+        //scan lampu: a = sumber cahaya, rgb = jarak (clip w) 24 bit
+        float plSrc = step(PL_AMBANG, v_lightmapUV.x);
+        float plV = floor(clamp(1.0 / gl_FragCoord.w, 0.0, 255.9) / 256.0 * 16777215.0 + 0.5);
+        float plR = floor(plV / 65536.0);
+        float plG = floor((plV - plR * 65536.0) / 256.0);
+        float plB = plV - plR * 65536.0 - plG * 256.0;
+        gl_FragColor = vec4(plR, plG, plB, 255.0 * plSrc) / 255.0 * plSrc;
+    #else
+        gl_FragColor = vec4_splat(0.0);
+    #endif
+        return;
+    }
     if (DataPass.x > 0.5) {
         float dpGlow = (v_ditheringAndMaskTinting.y > 0.5) ? 0.0 : oreGlowCode(oreTex.w);
         float dpWk = clamp((texture2D(s_LightMapTexture, vec2(0.0, 1.0)).r - 0.5) * 2.0, 0.0, 1.0);
@@ -1370,6 +1444,25 @@ void main() {
     shadow = mix(0.0, 0.65, shadow);
     glowShN = saturate(shadow / 0.65);
     _finalColor.rgb = mix(_finalColor.rgb, smKol, shadow);
+
+#if PL_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
+    {
+        //point light
+        float plMalam = 1.0 - smoothstep(PL_MALAM0, PL_MALAM1, cos(6.283185 * fract(GameTimeOfDay.x)));
+        if (plMalam > 0.001 && PointLight0.w > 0.5) {
+            vec3 plN = N;
+            if (dot(plN, wp) > 0.0) {
+                plN = -plN;
+            }
+            vec2 pl0 = plHitung(PointLight0, 0.0, v_worldPos, plN);
+            vec2 pl1 = plHitung(PointLight1, 1.0, v_worldPos, plN);
+            float plTerang = pl0.x * pl0.x * pl0.y + pl1.x * pl1.x * pl1.y;
+            float plTutup = pl0.x * (1.0 - pl0.y) + pl1.x * (1.0 - pl1.y);
+            _finalColor.rgb *= 1.0 + PL_WARNA * (PL_TERANG * plTerang * plMalam);
+            _finalColor.rgb *= 1.0 - saturate(PL_GELAP * plTutup * plMalam);
+        }
+    }
+#endif
 
     float awKena = 0.0;
 #if (1)
