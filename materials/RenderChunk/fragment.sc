@@ -70,7 +70,7 @@ uniform vec4 GameTimeOfDay;
 #define BASAH_ON 1
 #define BASAH_GELAP 0.22
 #define BASAH_SAT 0.15
-#define SM_AWAN_ON 1
+#define SM_AWAN_ON 0
 #define DIR_JAUH 1
 #define DIR_JAUH_GELAP 0.87
 #define DIR_JAUH_SIANG0 0.35
@@ -1464,7 +1464,7 @@ void main() {
             float bMask = awanBayang(wp.xz / (40.0), gl_FragCoord.xy) * smoothstep(0.0, 0.12, bDy);
             awKena = bMask * bAktif;
             float awGelap = (0.38) * bMask * bAktif;
-            _finalColor.rgb = mix(_finalColor.rgb, vec3(0.0, 0.0, 0.12), saturate((awGelap - shadow) / max(1.0 - shadow, 0.001)));
+            _finalColor.rgb = mix(_finalColor.rgb, vec3(0.0, 0.0, 0.12), saturate(awGelap));
         }
     }
 #endif
@@ -2380,7 +2380,8 @@ void main() {
         float sgDay = specGate * (1.0 - isudw) * (1.0 - isnether) * (1.0 - isakhir);
         float sgBayang = smoothstep(SUN_GLOW_BAYANGAN0 - 0.15, SUN_GLOW_BAYANGAN1, uv1.y);
         float sgJarak = mix(SUN_GLOW_DEKAT, 1.0, 1.0 - exp(-length(wp) * SUN_GLOW_JARAK));
-        float sgAmt = saturate(sgDay * sgBayang * sgJarak * SUN_GLOW_KUAT * (1.0 - hujand));
+        float sgLit = smoothstep(-0.1, 0.3, dot(N, specS));
+        float sgAmt = saturate(sgDay * sgBayang * sgLit * sgJarak * SUN_GLOW_KUAT * (1.0 - hujand));
         vec3 sgCol = mix(vec3(1.0, 0.95, 0.85), vec3(1.0, 0.55, 0.2), duskW);
         vec3 sgFog = fogS.rgb / max(max(fogS.r, max(fogS.g, fogS.b)), 0.05);
         sgCol *= mix(vec3_splat(1.0), sgFog, SUN_GLOW_FOG);
@@ -2424,6 +2425,13 @@ void main() {
         }
     }
 #endif
+    {
+        //bloom tertutup
+        float blSky = smoothstep(0.35, 0.85, uv1.y);
+        float blBawah = smoothstep(-0.3, -0.7, N.y);
+        float blLampu = smoothstep(0.3, 0.8, uv1.x);
+        blm *= 1.0 - wk * max(1.0 - blSky, blBawah) * (1.0 - blLampu);
+    }
     _finalColor.rgb += blm * (BLOOM_KUAT * (1.0 - 0.5 * wk));
 #endif
 
