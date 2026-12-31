@@ -8,6 +8,7 @@ $output v_color0, v_texcoord0, v_worldPos, fclr, p
 #include <bgfx_shader.sh>
 
 uniform vec4 FogColor;
+uniform vec4 EnvPass;
 
 vec3 orbitPutar(vec3 v) {
     float oSin = sin((0.7853982));
@@ -40,4 +41,8 @@ void main() {
     fclr = FogColor;
     p = vec3(a_position.xz / max(max(abs(a_position.x), abs(a_position.z)), 0.0001), 0.0).xzy;
     gl_Position = mul(u_viewProj, vec4(worldPosition, 1.0));
+    if (EnvPass.x > 0.5) {
+        //env pass: layar penuh
+        gl_Position = vec4(p.x, p.z, 0.0, 1.0);
+    }
 }

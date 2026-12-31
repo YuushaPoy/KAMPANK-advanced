@@ -152,6 +152,9 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_LAMPU0 0.4
 #define SSR_M_LAMPU1 0.8
 #define SSR_M_NORMALMAP 0.3
+#define ENVMAP 1
+#define ENV_KUAT 1.0
+#define ENV_Y0 0.15
 #define WATER_SPEC_KASAR 0.2
 #define AIR_TEMBUS 1
 #define AIR_REFRAKSI 0.25
@@ -194,6 +197,9 @@ uniform vec4 CameraPosition;
 uniform vec4 LastCameraPosition;
 SAMPLER2D_AUTOREG(s_PrevDataBuffer);
 uniform vec4 DataPass;
+#if ENVMAP
+SAMPLER2D_AUTOREG(s_EnvBuffer);
+#endif
 #endif
 #if defined(SEASONS)
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -597,6 +603,21 @@ vec4 ssrIsi(vec2 uvL, float jit, float isiK) {
 #endif
 }
 
+vec4 ssrAkhir(vec2 uvL, float jit, float isiK, vec3 R) {
+    vec4 s = ssrIsi(uvL, jit, isiK);
+#if ENVMAP
+    float eW = smoothstep(ENV_Y0, ENV_Y0 - 0.2, R.y);
+    if (eW > 0.001) {
+        vec2 eu = vec2(atan2(R.z, R.x) * 0.15915494 + 0.5, asin(clamp(R.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+        vec4 e = texture2DLod(s_EnvBuffer, eu, 0.0);
+        float a = e.a * eW * ENV_KUAT;
+        float wE = a / max(a + s.a, 0.0001);
+        s = vec4(mix(s.rgb, e.rgb, wE), max(s.a, a));
+    }
+#endif
+    return s;
+}
+
 vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
     vec3 camDelta = CameraPosition.xyz - LastCameraPosition.xyz;
     float jit = fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
@@ -610,11 +631,11 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
     for (int i = 0; i < SSR_M_LANGKAH; i++) {
         vec4 e = ssrEval(o, R, t);
         if (e.x < -0.5) {
-            return ssrIsi(uvLast, jit, isiK);
+            return ssrAkhir(uvLast, jit, isiK, R);
         }
         vec2 uv = e.xy;
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-            return ssrIsi(uvLast, jit, isiK);
+            return ssrAkhir(uvLast, jit, isiK, R);
         }
         uvLast = uv;
         float r = e.z;
@@ -669,7 +690,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
         tPrev = t;
         t *= (i < SSR_M_DEKAT_N) ? SSR_M_RASIO_DEKAT : SSR_M_RASIO;
     }
-    return ssrIsi(uvLast, jit, isiK);
+    return ssrAkhir(uvLast, jit, isiK, R);
 }
 
 #endif
