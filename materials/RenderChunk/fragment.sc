@@ -124,10 +124,6 @@ uniform vec4 GameTimeOfDay;
 #define SSR_M_T0 0.22
 #define SSR_M_DEKAT_N 3
 #define SSR_M_RASIO_DEKAT 1.3
-#define SSR_M_LANTAI 1
-#define SSR_M_LANTAI_MIN 0.02
-#define SSR_M_LANTAI_TEBAL 0.08
-#define SSR_M_LANTAI_JARAK 30.0
 #define SSR_M_REFINE 2
 #define SSR_M_BURAM_N 4
 #define SSR_M_JAUH0 14.0
@@ -601,43 +597,7 @@ vec4 ssrIsi(vec2 uvL, float jit, float isiK) {
 #endif
 }
 
-vec4 ssrLantai(vec3 o, vec3 R, vec3 N, float tP, float hB, float jit, float rgh) {
-    vec4 e = ssrEval(o, R, tP);
-    bool onUv = e.x > -0.5 && e.x >= 0.0 && e.x <= 1.0 && e.y >= 0.0 && e.y <= 1.0;
-    if (onUv && abs(e.z - 1.0) > SSR_M_LANTAI_TEBAL) {
-        return vec4_splat(-1.0);
-    }
-    vec2 em = min(e.xy, 1.0 - e.xy);
-    float edge = onUv ? smoothstep(0.0, 0.08, min(em.x, em.y)) : 0.0;
-    vec2 uv = e.xy;
-    if (edge < 0.999) {
-        vec4 ef = ssrEval(o - vec3(0.0, hB, 0.0) + N * 0.4, vec3_splat(0.0), 0.0);
-        if (ef.x < 0.0 || ef.x > 1.0 || ef.y < 0.0 || ef.y > 1.0 || abs(ef.z - 1.0) > SSR_M_LANTAI_TEBAL * 1.5) {
-            if (!onUv) {
-                return vec4_splat(-1.0);
-            }
-            edge = 1.0;
-        } else {
-            uv = onUv ? mix(ef.xy, e.xy, edge) : ef.xy;
-        }
-    }
-    float bKali = mix(1.0, SSR_M_KASAR_KALI, rgh);
-    float bRad = min((SSR_M_BURAM0 + SSR_M_BURAM1 * min(tP, 6.0)) * bKali, SSR_M_BURAM_MAX * bKali);
-    float bAng = jit * 6.2831853;
-    vec3 bSum = texture2DLod(s_PrevScreenBuffer, uv, 0.0).rgb;
-    float bW = 1.0;
-    for (int bi = 0; bi < SSR_M_BURAM_N; bi++) {
-        float bR = sqrt((float(bi) + 0.5) * (1.0 / float(SSR_M_BURAM_N)));
-        float bT = float(bi) * 2.3999632 + bAng;
-        vec2 bUv = clamp(uv + vec2(cos(bT), sin(bT) * 2.0) * (bR * bRad), 0.001, 0.999);
-        float bK = 1.0 - bR * 0.6;
-        bSum += texture2DLod(s_PrevScreenBuffer, bUv, 0.0).rgb * bK;
-        bW += bK;
-    }
-    return vec4(bSum / bW, 1.0);
-}
-
-vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh, float hB) {
+vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh) {
     vec3 camDelta = CameraPosition.xyz - LastCameraPosition.xyz;
     float jit = fract(52.9829189 * fract(dot(fragXY, vec2(0.06711056, 0.00583715))));
     float t = SSR_M_T0 * (0.9 + 0.2 * jit);
@@ -647,30 +607,14 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh, float hB) {
     float wSPrev = 0.0;
     vec2 uvLast = vec2(-1.0, -1.0);
     float isiK = 1.0 - smoothstep(-0.7, -0.3, N.y);
-    float tP = -1.0;
-    vec4 pl = vec4_splat(-1.0);
-#if SSR_M_LANTAI
-    if (hB > 0.0 && abs(N.y) < 0.5 && R.y < -SSR_M_LANTAI_MIN) {
-        tP = hB / (-R.y);
-        if (tP < SSR_M_LANTAI_JARAK) {
-            pl = ssrLantai(o, R, N, tP, hB, jit, rgh);
-        }
-        if (pl.x < -0.5) {
-            tP = -1.0;
-        }
-    }
-#endif
     for (int i = 0; i < SSR_M_LANGKAH; i++) {
-        if (tP > 0.0 && t >= tP) {
-            return pl;
-        }
         vec4 e = ssrEval(o, R, t);
         if (e.x < -0.5) {
-            return (tP > 0.0) ? pl : ssrIsi(uvLast, jit, isiK);
+            return ssrIsi(uvLast, jit, isiK);
         }
         vec2 uv = e.xy;
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-            return (tP > 0.0) ? pl : ssrIsi(uvLast, jit, isiK);
+            return ssrIsi(uvLast, jit, isiK);
         }
         uvLast = uv;
         float r = e.z;
@@ -725,7 +669,7 @@ vec4 ssrMetal(vec3 wp, vec3 R, vec3 N, vec2 fragXY, float rgh, float hB) {
         tPrev = t;
         t *= (i < SSR_M_DEKAT_N) ? SSR_M_RASIO_DEKAT : SSR_M_RASIO;
     }
-    return (tP > 0.0) ? pl : ssrIsi(uvLast, jit, isiK);
+    return ssrIsi(uvLast, jit, isiK);
 }
 
 #endif
@@ -1543,7 +1487,7 @@ void main() {
             float NdotVs = clamp(dot(NmS, V), 0.001, 1.0);
             vec3 frS = fresnel(vec3_splat(0.3), NdotVs) * metalAmt;
             float ssrRgh = sheetOn ? saturate(sheetData.b + (1.0 - metalAmt) * SSR_M_KASAR_TURUNAN) : 0.0;
-            vec4 ssrM = ssrMetal(wp, normalize(mix(reflect(-V, N), reflect(-V, NmS), SSR_M_NORMALMAP)), N, gl_FragCoord.xy, ssrRgh, p.y - floor(p.y - 0.001));
+            vec4 ssrM = ssrMetal(wp, normalize(mix(reflect(-V, N), reflect(-V, NmS), SSR_M_NORMALMAP)), N, gl_FragCoord.xy, ssrRgh);
             _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(mix(frS.x * 1.3, 1.0, SSR_M_CERMIN) * saturate(metalAmt)) * ssrAktif);
         }
     }
@@ -1588,7 +1532,7 @@ void main() {
             }
 #endif
             vec3 gnNr = normalize(N + vec3(gnRp.x, 0.0, gnRp.y) * RIAK_DISTORSI);
-            vec4 gnS = ssrMetal(wp, reflect(-V, gnNr), N, gl_FragCoord.xy, 0.0, -1.0);
+            vec4 gnS = ssrMetal(wp, reflect(-V, gnNr), N, gl_FragCoord.xy, 0.0);
             float gnK = saturate(gnTot * gnFr);
             _finalColor.rgb = mix(_finalColor.rgb, gnS.rgb, gnK * gnS.a);
             _finalColor.rgb = mix(_finalColor.rgb, FogColor.rgb, gnK * (1.0 - gnS.a) * smoothstep(0.6, 0.9, uv1.y));
@@ -1942,7 +1886,7 @@ void main() {
             float NdotVs = clamp(dot(NmS, V), 0.001, 1.0);
             vec3 frS = fresnel(vec3_splat(0.3), NdotVs) * metalAmt;
             float ssrRgh = sheetOn ? saturate(sheetData.b + (1.0 - metalAmt) * SSR_M_KASAR_TURUNAN) : 0.0;
-            vec4 ssrM = ssrMetal(wp, normalize(mix(reflect(-V, N), reflect(-V, NmS), SSR_M_NORMALMAP)), N, gl_FragCoord.xy, ssrRgh, p.y - floor(p.y - 0.001));
+            vec4 ssrM = ssrMetal(wp, normalize(mix(reflect(-V, N), reflect(-V, NmS), SSR_M_NORMALMAP)), N, gl_FragCoord.xy, ssrRgh);
             _finalColor.rgb = mix(_finalColor.rgb, ssrM.rgb, ssrM.a * saturate(mix(frS.x * 1.3, 1.0, SSR_M_CERMIN) * saturate(metalAmt)) * ssrAktif);
         }
     }
