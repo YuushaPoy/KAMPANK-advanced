@@ -12,6 +12,8 @@
 #define PL_NORMAL 0.08
 #define PL_BIAS 0.06
 #define PL_BIAS_D 0.012
+#define PL_TINGGI 0.3
+#define PL_DBG 0
 #define PL_MALAM0 0.05
 #define PL_MALAM1 0.15
 
@@ -42,7 +44,7 @@ vec3 plFace(float f, vec3 d) {
 vec4 plClip(vec3 rel) {
     float f = PointShadowPass.x - 1.0;
     vec4 L = (PointShadowPass.y < 0.5) ? PointLight0 : PointLight1;
-    vec3 q = plFace(f, rel - L.xyz);
+    vec3 q = plFace(f, rel - (L.xyz + vec3(0.0, PL_TINGGI, 0.0)));
     float fa = max(L.w, 1.0);
     float n = PL_NEAR;
 #if BGFX_SHADER_LANGUAGE_GLSL

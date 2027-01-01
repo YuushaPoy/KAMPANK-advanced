@@ -199,15 +199,15 @@ uniform vec4 DataPass;
 #if PL_AKTIF && (defined(OPAQUE) || defined(ALPHA_TEST)) && !defined(SEASONS)
 SAMPLER2D_HIGHP_AUTOREG(s_PointShadow, 0);
 
-//x = kekuatan menurut jarak, y = terlihat lampu (0 tertutup / membelakangi)
-vec2 plHitung(vec4 L, float li, vec3 wp, vec3 Nn) {
-    vec2 r = vec2(0.0, 1.0);
+//x = kekuatan menurut jarak, y = terlihat lampu (0 tertutup), z = permukaan menghadap lampu
+vec3 plHitung(vec4 L, float li, vec3 wp, vec3 Nn) {
+    vec3 r = vec3(0.0, 1.0, 1.0);
     if (L.w > 0.5) {
-        vec3 d = wp - L.xyz;
+        vec3 d = wp - (L.xyz + vec3(0.0, PL_TINGGI, 0.0));
         float dist = length(d);
         float att = saturate(1.0 - dist / L.w);
         if (att > 0.0) {
-            vec3 dd = (wp + Nn * PL_NORMAL) - L.xyz;
+            vec3 dd = (wp + Nn * PL_NORMAL) - (L.xyz + vec3(0.0, PL_TINGGI, 0.0));
             vec3 ad = abs(dd);
             float f = 5.0;
             if (ad.x >= ad.y && ad.x >= ad.z) {
@@ -237,7 +237,7 @@ vec2 plHitung(vec4 L, float li, vec3 wp, vec3 Nn) {
             }
             vec3 ld = normalize(-d);
             float hadap = smoothstep(0.0, 0.3, dot(Nn, ld));
-            r = vec2(att, vis * hadap);
+            r = vec3(att, vis, hadap);
         }
     }
     return r;
@@ -1449,18 +1449,25 @@ void main() {
     {
         //point light
         float plMalam = 1.0 - smoothstep(PL_MALAM0, PL_MALAM1, cos(6.283185 * fract(GameTimeOfDay.x)));
+        float plDbgT = 0.0;
+        float plDbgG = 0.0;
         if (plMalam > 0.001 && PointLight0.w > 0.5) {
             vec3 plN = N;
             if (dot(plN, wp) > 0.0) {
                 plN = -plN;
             }
-            vec2 pl0 = plHitung(PointLight0, 0.0, v_worldPos, plN);
-            vec2 pl1 = plHitung(PointLight1, 1.0, v_worldPos, plN);
-            float plTerang = pl0.x * pl0.x * pl0.y + pl1.x * pl1.x * pl1.y;
+            vec3 pl0 = plHitung(PointLight0, 0.0, v_worldPos, plN);
+            vec3 pl1 = plHitung(PointLight1, 1.0, v_worldPos, plN);
+            float plTerang = pl0.x * pl0.x * pl0.y * pl0.z + pl1.x * pl1.x * pl1.y * pl1.z;
             float plTutup = pl0.x * (1.0 - pl0.y) + pl1.x * (1.0 - pl1.y);
             _finalColor.rgb *= 1.0 + PL_WARNA * (PL_TERANG * plTerang * plMalam);
             _finalColor.rgb *= 1.0 - saturate(PL_GELAP * plTutup * plMalam);
+            plDbgT = saturate(plTutup);
+            plDbgG = saturate(plTerang);
         }
+#if PL_DBG
+        _finalColor.rgb = mix(_finalColor.rgb, vec3(plDbgT, plDbgG, (PointLight0.w > 0.5) ? 0.25 : 0.0), 0.85);
+#endif
     }
 #endif
 
