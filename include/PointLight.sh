@@ -13,7 +13,7 @@
 #define PL_BIAS 0.06
 #define PL_BIAS_D 0.012
 #define PL_TINGGI 0.15
-#define PL_DBG 1
+#define PL_DBG 2
 #define PL_MALAM0 0.05
 #define PL_MALAM1 0.15
 

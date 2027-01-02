@@ -242,6 +242,46 @@ vec3 plHitung(vec4 L, float li, vec3 wp, vec3 Nn) {
     }
     return r;
 }
+
+#if PL_DBG == 2
+//merah = terhalang peta, kuning = sama dengan peta, cyan = lebih dekat dari peta, biru = peta kosong di arah ini, abu = di luar jangkauan
+vec3 plDebug(vec4 L, float li, vec3 wp, vec3 Nn) {
+    vec3 d = wp - (L.xyz + vec3(0.0, PL_TINGGI, 0.0));
+    if (length(d) > L.w) {
+        return vec3(0.15, 0.15, 0.15);
+    }
+    vec3 dd = (wp + Nn * PL_NORMAL) - (L.xyz + vec3(0.0, PL_TINGGI, 0.0));
+    vec3 ad = abs(dd);
+    float f = 5.0;
+    if (ad.x >= ad.y && ad.x >= ad.z) {
+        f = (dd.x > 0.0) ? 0.0 : 1.0;
+    } else if (ad.y >= ad.z) {
+        f = (dd.y > 0.0) ? 2.0 : 3.0;
+    } else {
+        f = (dd.z > 0.0) ? 4.0 : 5.0;
+    }
+    vec3 q = plFace(f, dd);
+    if (q.z <= PL_NEAR) {
+        return vec3(1.0, 0.0, 1.0);
+    }
+    vec2 s = q.xy / q.z * 0.5 + 0.5;
+    float row = li * 2.0 + floor(f / 3.0);
+    float col = f - 3.0 * floor(f / 3.0);
+    float dep = texture2DLod(s_PointShadow, vec2((col + s.x) / 3.0, (row + s.y) / 4.0), 0.0).x;
+    if (dep > 0.9999) {
+        return vec3(0.0, 0.0, 1.0);
+    }
+    float diff = q.z - plLinear(dep, L.w);
+    float bias = PL_BIAS + q.z * PL_BIAS_D;
+    if (diff > bias) {
+        return vec3(saturate(0.4 + diff * 0.3), 0.0, 0.0);
+    }
+    if (diff < -bias) {
+        return vec3(0.0, 0.8, 0.8);
+    }
+    return vec3(0.8, 0.8, 0.0);
+}
+#endif
 #endif
 #if defined(SEASONS)
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -1465,7 +1505,19 @@ void main() {
             plDbgT = saturate(plTutup);
             plDbgG = saturate(plTerang);
         }
-#if PL_DBG
+#if PL_DBG == 2
+        {
+            vec3 plDbgC = vec3(0.0, 0.0, 0.0);
+            if (plMalam > 0.001 && PointLight0.w > 0.5) {
+                vec3 plN2 = N;
+                if (dot(plN2, wp) > 0.0) {
+                    plN2 = -plN2;
+                }
+                plDbgC = plDebug(PointLight0, 0.0, v_worldPos, plN2);
+            }
+            _finalColor.rgb = mix(_finalColor.rgb, plDbgC, 0.92);
+        }
+#elif PL_DBG
         _finalColor.rgb = mix(_finalColor.rgb, vec3(plDbgT, plDbgG, (PointLight0.w > 0.5) ? 0.25 : 0.0), 0.85);
 #endif
     }
